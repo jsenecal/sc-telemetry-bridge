@@ -1,0 +1,4 @@
+[submodule "vendor/starcitizen-sdk"]
+	path = vendor/starcitizen-sdk
+	url = https://github.com/cig-oss/starcitizen-sdk.git
+	shallow = true

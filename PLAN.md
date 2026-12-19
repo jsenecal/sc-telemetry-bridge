@@ -4,13 +4,24 @@ Bridge between the Star Citizen Game Telemetry API (Alpha 5.0, `sc.game.telemetr
 MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch displays can act
 as a home-made StarDeck.
 
-Status: scaffold only. Nothing below is implemented yet.
+Status: switched from Python to Rust (2026-12-18). Milestone 1 (SDK + skeleton) done. Next:
+milestone 2 (`sc-bridge dump`).
 
 ## 1. What the game exposes
 
 Source of truth: https://github.com/cig-oss/starcitizen-sdk (release `sc-5.0.4`, schema
-`sc.game.telemetry.v1`, game Alpha 5.0.0). Read `docs/telemetry-service.md`, `SCHEMAS.md` and the
-two protos under `crates/sc-telemetry-proto/proto/sc/game/telemetry/v1/`.
+`sc.game.telemetry.v1`, game Alpha 5.0.0), checked out as the submodule `vendor/starcitizen-sdk`.
+Read `docs/telemetry-service.md`, `docs/rust-crates.md`, `SCHEMAS.md` and the two protos under
+`crates/sc-telemetry-proto/proto/sc/game/telemetry/v1/`.
+
+The SDK ships Rust crates that we build on:
+
+| Crate | Gives us |
+|---|---|
+| `sc-telemetry-client` | Passphrase check, `stream::spawn` (connect, stream, reconnect with backoff, auth failure handling) publishing last frame, `ConnectionStatus`, live `Link`, action list, life events and tracked contract on `tokio::sync::watch` channels; `trigger_game_action` |
+| `sc-field-catalog` | Stable field ids, labels, units, warning/danger limits and formatting (`fields.toml`), shared with CIG's Telemetry Viewer and StarDeck |
+| `sc-telemetry-mock` | Fake game server for tests: sample frames, capture-file replay, passphrase check, scripted failures, call counters |
+| `sc-telemetry-proto` | Generated prost/tonic types (`sc_telemetry_proto::v1`) |
 
 Service: `GameTelemetryService` on `127.0.0.1:2942` (plain gRPC, no TLS).
 
@@ -79,17 +90,22 @@ Decisions:
   it to the LAN sends the passphrase in clear text. Keep it local.
 - ESP32 displays never talk gRPC. They subscribe to MQTT (directly, or via HA entities) and
   publish button presses to the command topic.
-- One process, asyncio: one task for the gRPC stream, one for MQTT publish, one for the command
-  subscription.
+- One process, tokio: the SDK stream task (`stream::spawn`), one task that turns frames into
+  MQTT publishes, one for the command subscription.
+- Language: Rust (decided 2026-12-18, replacing the initial Python scaffold). Reasons: the SDK
+  ships the client, field catalog and mock in Rust; the bridge ships as a single `.exe` with no
+  runtime to install on the gaming PC; small footprint next to the game.
 
 ## 3. Stack
 
-- Python 3.12+, uv, ruff (lint + format), pytest
-- `grpcio` + `grpcio-tools` (generate stubs from vendored protos), `protobuf`
-- `aiomqtt` for MQTT
-- `pydantic-settings` for config (env vars + `.env`)
-- `typer` for the CLI (`sc-bridge run`, `sc-bridge actions`, `sc-bridge trigger <name>`,
-  `sc-bridge dump` to print frames)
+- Rust (edition 2024, toolchain pinned in `mise.toml`), cargo, rustfmt, clippy (pedantic)
+- `protoc` (pinned in `mise.toml`), needed by the build script of `sc-telemetry-proto`
+- SDK crates as path dependencies on the `vendor/starcitizen-sdk` submodule (not on crates.io)
+- `tokio` runtime, `rumqttc` for MQTT, `serde` / `serde_json` for payloads
+- `clap` for the CLI and config (flags with `SCB_*` env fallbacks), `dotenvy` for `.env`
+- `tracing` + `tracing-subscriber` for logs
+- CLI: `sc-bridge run`, `sc-bridge actions`, `sc-bridge trigger <name>`, `sc-bridge dump`
+- Windows build: GitHub Actions Windows runner, or `cargo-xwin` from Linux
 
 ## 4. MQTT contract (draft, adjust freely)
 
@@ -128,19 +144,23 @@ Publishing rules:
 
 ## 5. Milestones
 
-1. Protos + stubs: `scripts/fetch_protos.sh` pulls the two protos from the SDK at a pinned tag
-   into `proto/`, `scripts/gen_stubs.sh` generates Python stubs into
-   `src/sc_telemetry_bridge/_pb/`. Fix the import path quirk of grpc_tools generated code.
-2. Client: async gRPC client with auth metadata, reconnect/backoff per the status table, and
-   `sc-bridge dump` that prints decoded frames. Test against the real game.
-3. State model: flatten frames into a dict of topic -> value, track last-seen per sub-frame,
-   change detection + deadband + rate limit. Unit tests with hand-built protobuf frames.
-4. MQTT publisher: aiomqtt, LWT, retained status, reconnect.
+1. [x] SDK + skeleton: the SDK is a git submodule at `vendor/starcitizen-sdk`, pinned to tag
+   `sc-5.0.4`. Cargo project with the SDK crates as path dependencies, `sc-bridge` binary
+   skeleton, integration tests against `sc-telemetry-mock` (frames arrive; a wrong passphrase
+   gives `Unauthenticated`).
+2. Client + dump: config (address, passphrase from `SCB_PASSPHRASE`, never logged), run
+   `stream::spawn`, map `ConnectionStatus` to bridge status, `sc-bridge dump` prints frames,
+   `sc-bridge actions` prints the action list. Test against the mock, then the real game.
+3. State model: flatten frames into topic -> value (field ids from `sc-field-catalog` where it
+   covers a value), track last-seen per sub-frame, change detection + deadband + rate limit.
+   Unit tests with hand-built frames.
+4. MQTT publisher: rumqttc, LWT, retained status, reconnect.
 5. Commands: subscribe `sc/cmd/trigger`, validate against the cached action list, call
    `TriggerGameAction`, publish result. Local per-action 200 ms debounce to avoid RATE_LIMITED.
 6. HA discovery.
-7. Windows deployment: run at logon (Task Scheduler) or as a service (NSSM / WinSW), logs to a
-   file, passphrase from env or Windows Credential Manager (`keyring`).
+7. Windows deployment: build the `.exe` (CI Windows runner or `cargo-xwin`), run at logon
+   (Task Scheduler) or as a service (WinSW / NSSM, or the `windows-service` crate), logs to a
+   file, passphrase from env or Windows Credential Manager (`keyring` crate).
 8. ESPHome CYD config in `esphome/`: LVGL page with shield gauge (per face), hull bar, quantum
    state + ETA, annunciator tiles, buttons for gear, lights, doors, master mode.
 9. Example HA automations in `docs/` (lamp red on shield MAJOR, blue pulse while quantum
@@ -161,9 +181,8 @@ These are hard requirements, not suggestions:
 - Data locality: the terms say telemetry stays on the player's device and connected local
   peripherals unless the docs expressly permit a transfer. Sending it to a broker and HA on the
   homelab is a grey area. Open question, see below.
-- Do not vendor or redistribute more of the SDK than needed. Fetch protos by script at a pinned
-  tag rather than committing them, unless we confirm the licence allows it (it allows adapting
-  and sharing for free non-commercial projects, so committing is probably fine; decide).
+- Do not vendor or redistribute more of the SDK than needed. Decided: the SDK is a git
+  submodule pinned to a release tag, so the repo holds only a pointer and none of its files.
 - Schemas can change each patch. Pin the SDK tag and read `SCHEMAS.md` on every game update.
 
 ## 7. Open questions
@@ -174,18 +193,18 @@ These are hard requirements, not suggestions:
   Fewer topics is lighter and easier to defend under the terms.
 - Exact action names: run `sc-bridge actions` in game and commit the list to `docs/actions.md`.
   Some categories (combat) are excluded by the game.
-- Python testing without the game: the SDK mock (`sc-telemetry-mock`) is Rust only. Options:
-  a small Python fake `GameTelemetryService` built from the same protos (preferred), or run the
-  Rust mock as a test fixture.
+- ~~Testing without the game?~~ Decided: `sc-telemetry-mock` from the SDK, used directly in
+  cargo tests. Capture files from real sessions can be replayed with it.
 - Which CYD variant exactly (2.8" ILI9341 + XPT2046 is the common one)? Affects ESPHome config.
-- Generated stubs: commit them, or generate at build time? Leaning: generate in CI and at
-  `uv sync` via a script, do not commit.
+- ~~Protos: commit or fetch?~~ Decided: git submodule `vendor/starcitizen-sdk` at a pinned tag.
+  The SDK crates are path dependencies on it, so the submodule pin is the only SDK version.
+- ~~Language?~~ Decided 2026-12-18: Rust, see section 2.
 
 ## 8. Definition of done (v1)
 
-- `uv run sc-bridge run` on the gaming PC connects, survives game restarts and passphrase
+- `sc-bridge.exe run` on the gaming PC connects, survives game restarts and passphrase
   regeneration with clear status, and publishes the topics in section 4 at sane rates.
 - HA shows ship sensors via discovery; one example automation changes a lamp colour on shield
   state.
 - One CYD shows shields, hull, quantum, and has working gear and lights buttons.
-- ruff clean, tests pass, README explains setup and the rules in section 6.
+- `cargo fmt --check` and `cargo clippy` clean, `cargo test` passes, README explains setup and the rules in section 6.

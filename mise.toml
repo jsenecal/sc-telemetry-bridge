@@ -1,0 +1,4 @@
+[tools]
+rust = { version = "1.100", components = "clippy,rustfmt" }
+# The SDK's sc-telemetry-proto build script runs protoc.
+protoc = "37"
