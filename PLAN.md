@@ -195,8 +195,12 @@ These are hard requirements, not suggestions:
   in the cluster? Decide against the data-locality rule above.
 - Does HA get the full stream, or only a few derived states (shields_low, in_quantum, alert)?
   Fewer topics is lighter and easier to defend under the terms.
-- Exact action names: run `sc-bridge actions` in game and commit the list to `docs/actions.md`.
-  Some categories (combat) are excluded by the game.
+- ~~Exact action names?~~ Done: `docs/actions.md` lists the 193 actions from the snapshot in
+  CIG's StarDeck plugin (`cig-oss/sc-stardeck-plugin`, matching SDK `sc-5.0.4`), with
+  categories, holdable, StarDeck labels, the destructive "confirm" flag (eject, emergency exit,
+  self-destruct, jettison) and the field each toggle mirrors. The game's live list stays the
+  authority; diff it with `sc-bridge actions --format markdown` after game updates. Buttons for
+  "confirm" actions must need a deliberate hold, like StarDeck's 1.5 s.
 - ~~Testing without the game?~~ Decided: `sc-telemetry-mock` from the SDK, used directly in
   cargo tests. Capture files from real sessions can be replayed with it.
 - Which CYD variant exactly (2.8" ILI9341 + XPT2046 is the common one)? Affects ESPHome config.
