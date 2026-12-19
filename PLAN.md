@@ -4,8 +4,9 @@ Bridge between the Star Citizen Game Telemetry API (Alpha 5.0, `sc.game.telemetr
 MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch displays can act
 as a home-made StarDeck.
 
-Status: Rust (switched from Python 2026-12-18). Milestones 1 and 2 done; milestone 2 still needs
-a run against the real game on the gaming PC. Next: milestone 3 (state model).
+Status: Rust (switched from Python 2026-12-18). Milestones 1-6 done (bridge, MQTT, commands, HA
+discovery), tested against the SDK mock and an in-process broker. Not yet run against the real
+game or the cluster broker. Next: milestone 7 (Windows deployment), then 8-9.
 
 ## 1. What the game exposes
 
@@ -108,40 +109,51 @@ Decisions:
 - Release builds: static `x86_64-pc-windows-msvc` via `cargo-xwin` and static
   `x86_64-unknown-linux-musl`, both cross-built on Linux (locally and in GitHub Actions)
 
-## 4. MQTT contract (draft, adjust freely)
+## 4. MQTT contract
 
-Base topic: `sc/` (configurable).
+Base topic `sc` (`SCB_MQTT_BASE_TOPIC`). Topic names are CIG's stable field ids from
+`sc-field-catalog` (`vendor/starcitizen-sdk/crates/sc-field-catalog/fields.toml`), not a
+hand-made hierarchy, so the bridge, Home Assistant, ESPHome and StarDeck all use the same names.
 
-| Topic | Payload | Rate |
-|---|---|---|
-| `sc/bridge/status` | `online` / `offline` / `game_offline` / `auth_failed` (retained, LWT) | on change |
-| `sc/game/state` | enum name | on change |
-| `sc/vehicle/name` | string | on change |
-| `sc/vehicle/shields/level` | float 0-1 | throttled |
-| `sc/vehicle/shields/faces` | JSON list | throttled |
-| `sc/vehicle/health` | float 0-1 | throttled |
-| `sc/vehicle/annunciators/<name>` | enum name | on change |
-| `sc/vehicle/power/<system>` | `ON`/`OFF` | on change |
-| `sc/vehicle/lights` | `ON`/`OFF` | on change |
-| `sc/vehicle/master_mode` | enum name + spooled | on change |
-| `sc/vehicle/quantum/state` | enum name | on change |
-| `sc/vehicle/quantum/eta` | seconds | 1 Hz while traveling |
-| `sc/actor/vitals/<name>` | float | throttled |
-| `sc/actor/location` | JSON hierarchy | on change |
-| `sc/actor/armistice` | `ON`/`OFF` | on change |
-| `sc/events` | JSON event (not retained) | per event |
-| `sc/actions` | JSON list from ListTriggerableActions (retained) | on connect + on vehicle change |
-| `sc/cmd/trigger` | `{"action": "...", "hold_ms": 0}` | inbound |
-| `sc/cmd/result` | `{"action": "...", "status": "...", "message": "..."}` | per command |
+| Topic | Payload | Retained | When |
+|---|---|---|---|
+| `sc/bridge/status` | `online` / `game_offline` / `auth_failed` / `offline` (last will) | yes | on change, on connect |
+| `sc/state/<field_id>` | value, or `none` when there is no reading | yes | on change, rate limited |
+| `sc/alert/<field_id>` | `normal` / `warning` / `danger` / `critical` / `none` | yes | on change, for fields with limits |
+| `sc/state/game_state` | `FRONT_END` / `LOADING` / `IN_GAME` / `none` | yes | on change |
+| `sc/state/game_menu_open` | `ON` / `OFF` / `none` | yes | on change |
+| `sc/state/game_mode` | e.g. `SC_Default` / `none` | yes | on change |
+| `sc/actions` | `[{"action","category","holdable"}]` from the game, `[]` without a session | yes | on change, on connect |
+| `sc/events` | `{"type":"ACTOR_DEAD"}` (`ACTOR_SPAWN`, `ACTOR_ENTER_SEAT`, ...) | no | per event, best effort |
+| `sc/cmd/trigger` | `{"action","source","hold_ms"?,"confirmed"?}` | must not be | inbound, only with `SCB_ENABLE_COMMANDS=true` |
+| `sc/cmd/result` | `{"action","source","status","message"}` | no | per command |
+
+Payloads follow the catalog's own rules (the same as StarDeck and the Telemetry Viewer):
+
+- numbers in the unit shown, after `transform`, rounded to `precision`: shields `88` (%), speed
+  `360.0` (km/h), qt_eta in seconds; no unit suffix, no thousands separators;
+- booleans `ON` / `OFF`; IFCS availability `ON` / `OFF` / `NOT_INSTALLED`;
+- enums are the proto member name without prefix (`DEPLOYED`, `NOMINAL`, `MAJOR_FLASHING`);
+- `none` for no reading: sub-frame absent (left the seat, no vehicle), sentinel values, a zero
+  with a `zero_sentinel`, empty strings, unknown or `UNSPECIFIED` enums. Never a stale value or
+  zero. Without a game session every state topic becomes `none`.
 
 Publishing rules:
 
-- 20 Hz in, never 20 Hz out. Publish on change, with a deadband for floats (e.g. 0.01) and a
-  max rate (e.g. 4 Hz) per topic. Heartbeat full state every ~30 s.
-- When a sub-frame disappears (left the seat, no vehicle), publish an explicit "none"/unavailable
-  state so HA does not show stale values.
-- HA MQTT discovery: publish config under `homeassistant/<component>/sc_bridge/<id>/config` for
-  sensors, binary_sensors, and one `button` entity per triggerable action (optional, later).
+- 20 Hz in, never 20 Hz out. Text values publish on change; numbers once they move by the
+  catalog `deadband` or one step of `precision`. Each topic at most once per 250 ms
+  (`SCB_PUBLISH_INTERVAL_MS`); a held-back change is published later, never dropped.
+- No periodic heartbeat: every state topic is retained, so a new subscriber gets the full state
+  at once, and the bridge republishes everything after an MQTT reconnect or a Home Assistant
+  birth message.
+- Default field set: the catalog minus force feedback (`ff_*`) and game debug (`fps`, `ping`,
+  ...). `SCB_FIELDS_INCLUDE` / `SCB_FIELDS_EXCLUDE` adjust it (`id` or `prefix*`).
+- Events are read from the frames the bridge sees; the SDK keeps only the newest frame, so an
+  event in a skipped frame can be missed.
+- HA discovery (`SCB_HA_DISCOVERY`, prefix `SCB_HA_DISCOVERY_PREFIX`): one retained config per
+  entity under `homeassistant/<component>/sc_bridge/<id>/config`, all on one "Star Citizen"
+  device. Entities are available only while `sc/bridge/status` is `online`; `none` shows as
+  unknown. Sensors only, never buttons or switches (section 6).
 
 ## 5. Milestones
 
@@ -154,13 +166,17 @@ Publishing rules:
    `stream::spawn`, `ConnectionStatus` maps to `BridgeStatus`, `sc-bridge dump` prints frames,
    `sc-bridge actions` prints the action list (table or Markdown). Tested against the mock
    (`cargo run --example mock_game` runs it standalone). [ ] Run against the real game.
-3. State model: flatten frames into topic -> value (field ids from `sc-field-catalog` where it
-   covers a value), track last-seen per sub-frame, change detection + deadband + rate limit.
-   Unit tests with hand-built frames.
-4. MQTT publisher: rumqttc, LWT, retained status, reconnect.
-5. Commands: subscribe `sc/cmd/trigger`, validate against the cached action list, call
-   `TriggerGameAction`, publish result. Local per-action 200 ms debounce to avoid RATE_LIMITED.
-6. HA discovery.
+3. [x] State model on `sc-field-catalog`: `encode` (catalog rules to payloads), `fields`
+   (selection), `alerts` (levels from catalog limits), `state::Tracker` (change detection,
+   deadband, deferring rate limit, `none` on session loss, snapshot). Unit tests.
+4. [x] MQTT publisher and `sc-bridge run`: rumqttc without TLS, retained status with `offline`
+   last will, reconnect with backoff, full republish on reconnect. End-to-end tests against an
+   in-process rumqttd broker.
+5. [x] Commands on `sc/cmd/trigger` (off by default): required `source`, replayed retained
+   messages refused, action must be in the game's live list, hold rules, `confirmed: true` for
+   StarDeck's destructive actions, 200 ms debounce, result on `sc/cmd/result`, every command
+   logged.
+6. [x] HA discovery from the catalog, republished on HA birth.
 7. Windows deployment: CI already builds the static `.exe` (cargo-xwin) and a static Linux
    binary (musl), uploads them as artifacts and publishes them on `v*` tags. Remaining: run at logon
    (Task Scheduler) or as a service (WinSW / NSSM, or the `windows-service` crate), logs to a
@@ -177,24 +193,32 @@ These are hard requirements, not suggestions:
 - **No automated gameplay actions.** Commands may only come from a deliberate player input
   (a physical or touch button). "A display may update automatically in response to telemetry.
   That update must never trigger a gameplay action." So: no HA automation, script or ESPHome
-  logic may ever publish to `sc/cmd/trigger` in reaction to telemetry. Document this in the README
-  and consider requiring a `source` field and logging every command.
+  logic may ever publish to `sc/cmd/trigger` in reaction to telemetry. Enforced where the bridge
+  can: commands are off by default, every command needs a `source` and is logged, the bridge
+  publishes no Home Assistant button or switch entities (so HA automations have nothing to
+  press), replayed retained commands are refused, and StarDeck's destructive actions need
+  `confirmed: true` from an input that made the player confirm.
 - Send only documented actions (the ones `ListTriggerableActions` returns).
 - Free and non-commercial only.
 - Do not log or commit the passphrase. `.env` is gitignored.
 - Data locality: the terms say telemetry stays on the player's device and connected local
-  peripherals unless the docs expressly permit a transfer. Sending it to a broker and HA on the
-  homelab is a grey area. Open question, see below.
+  peripherals unless the docs expressly permit a transfer. Decided (2026-12-19): the bridge
+  publishes to the homelab's EMQX broker, for the player's own Home Assistant and displays,
+  never off the home network.
 - Do not vendor or redistribute more of the SDK than needed. Decided: the SDK is a git
   submodule pinned to a release tag, so the repo holds only a pointer and none of its files.
 - Schemas can change each patch. Pin the SDK tag and read `SCHEMAS.md` on every game update.
 
 ## 7. Open questions
 
-- Where does the broker live: a Mosquitto on the gaming PC (strictly local), or the existing one
-  in the cluster? Decide against the data-locality rule above.
-- Does HA get the full stream, or only a few derived states (shields_low, in_quantum, alert)?
-  Fewer topics is lighter and easier to defend under the terms.
+- ~~Where does the broker live?~~ Decided 2026-12-19: the cluster's EMQX (namespace `iot`,
+  LoadBalancer on 1883), with a dedicated `sc-bridge` user and deny-by-default ACLs.
+- ~~Full stream or derived states for HA?~~ Decided 2026-12-19: the field catalog minus force
+  feedback and game debug, plus alert levels derived from the catalog limits. Configurable.
+- ~~Topic layout?~~ Decided 2026-12-19: flat by catalog field id, `sc/state/<field_id>`.
+- MQTT over TLS: EMQX accepts plain 1883 with username/password; 8883 only serves EMQX's
+  bundled demo certificate. TLS needs a real certificate on EMQX first, and rustls + ring in the
+  bridge (clang for the Windows cross-build).
 - ~~Exact action names?~~ Done: `docs/actions.md` lists the 193 actions from the snapshot in
   CIG's StarDeck plugin (`cig-oss/sc-stardeck-plugin`, matching SDK `sc-5.0.4`), with
   categories, holdable, StarDeck labels, the destructive "confirm" flag (eject, emergency exit,

@@ -54,15 +54,34 @@ is required by the Star Citizen Developer Terms.
 ## Usage
 
 ```
-cp .env.example .env        # set SCB_PASSPHRASE from the game options
+cp .env.example .env        # set SCB_PASSPHRASE from the game options, and the MQTT settings
+sc-bridge run               # the bridge: game telemetry -> MQTT (+ Home Assistant discovery)
 sc-bridge actions           # list the actions the game lets us trigger
-sc-bridge actions --format markdown > docs/actions.md
 sc-bridge dump -n 5         # print five decoded frames (--compact for one line each)
 ```
 
-The passphrase is read only from `SCB_PASSPHRASE` (environment or `.env`), never from a flag.
-`SCB_GAME_ADDR` (or `--game-addr`) sets the game address, default `127.0.0.1:2942`. Set
-`RUST_LOG=debug` for more logging.
+Secrets are read only from the environment or `.env`, never from flags: `SCB_PASSPHRASE` (game)
+and `SCB_MQTT_PASSWORD` (broker). Every other setting is in `.env.example` and in
+`sc-bridge run --help`. Set `RUST_LOG=debug` for more logging.
+
+MQTT topics: `sc/state/<field_id>` for each field of the SDK's field catalog (shields, gear,
+qt_eta, oxygen, ...), `sc/alert/<field_id>` for fields with warning limits, `sc/bridge/status`,
+`sc/actions`, `sc/events`. The full contract is in `PLAN.md` section 4. Home Assistant picks
+everything up through MQTT discovery as one "Star Citizen" device.
+
+### Commands
+
+With `SCB_ENABLE_COMMANDS=true` (and trigger actions enabled in the game), a button publishes to
+`sc/cmd/trigger`, not retained:
+
+```json
+{"action": "v_toggle_landing_system", "source": "cyd-cockpit/gear"}
+```
+
+`source` is required and logged. `hold_ms` holds a holdable action (up to 10 s). Eject,
+emergency exit, jettison and self-destruct also need `"confirmed": true`, sent only after the
+input made the player confirm (StarDeck uses a 1.5 s hold). The answer comes on
+`sc/cmd/result`. Actions and their names are listed in `docs/actions.md`.
 
 Without the game, run the SDK's mock server and point the bridge at it:
 
@@ -70,5 +89,3 @@ Without the game, run the SDK's mock server and point the bridge at it:
 cargo run --example mock_game            # prints its address; passphrase "mock-passphrase"
 SCB_GAME_ADDR=<address> SCB_PASSPHRASE=mock-passphrase cargo run -- dump -n 3
 ```
-
-`sc-bridge run` (the MQTT bridge itself) comes in later milestones, see `PLAN.md`.
