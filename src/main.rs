@@ -1,8 +1,16 @@
 //! `sc-bridge`: bridge between the Star Citizen Game Telemetry API and MQTT.
 
-use std::{io, process::ExitCode, time::Duration};
+#[cfg(windows)]
+mod service;
 
-use clap::{Parser, Subcommand};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    process::ExitCode,
+    time::Duration,
+};
+
+use clap::{Args, Parser, Subcommand};
 use sc_telemetry_bridge::{
     Error,
     actions::{ActionsFormat, format_actions},
@@ -16,17 +24,26 @@ use sc_telemetry_bridge::{
     game::Game,
     mqtt::MqttSettings,
 };
-use tracing_subscriber::EnvFilter;
+use tracing_appender::{
+    non_blocking::WorkerGuard,
+    rolling::{RollingFileAppender, Rotation},
+};
+use tracing_subscriber::{EnvFilter, Layer, layer::SubscriberExt, util::SubscriberInitExt};
 
 /// Star Citizen Game Telemetry API to MQTT bridge.
 ///
-/// The game telemetry passphrase is read from the `SCB_PASSPHRASE` environment variable or a
-/// `.env` file in the working directory, never from a flag.
+/// Settings come from flags, the environment, or a `.env` file in the working directory or next
+/// to the executable. The game passphrase (`SCB_PASSPHRASE`) and the broker password
+/// (`SCB_MQTT_PASSWORD`) are read only from the environment or `.env`, never from a flag.
 #[derive(Debug, Parser)]
 #[command(version, about)]
 struct Cli {
     #[command(flatten)]
     game: GameArgs,
+
+    /// Also write logs to daily files in this directory (kept 7 days).
+    #[arg(long, env = "SCB_LOG_DIR", global = true)]
+    log_dir: Option<PathBuf>,
 
     #[command(subcommand)]
     command: Command,
@@ -35,12 +52,7 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Run the bridge: publish game telemetry to MQTT.
-    Run {
-        #[command(flatten)]
-        mqtt: MqttArgs,
-        #[command(flatten)]
-        publish: PublishArgs,
-    },
+    Run(RunArgs),
     /// Print decoded telemetry frames.
     Dump {
         /// Stop after this many frames.
@@ -61,23 +73,61 @@ enum Command {
         /// Write to this file (UTF-8) instead of stdout. Use it on Windows: PowerShell's `>`
         /// writes UTF-16.
         #[arg(short, long)]
-        output: Option<std::path::PathBuf>,
+        output: Option<PathBuf>,
+    },
+    /// Install or remove the Windows service (from an administrator prompt).
+    #[cfg(windows)]
+    Service {
+        #[command(subcommand)]
+        action: ServiceAction,
     },
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    // A missing .env is fine; settings can come from the real environment.
-    let _ = dotenvy::dotenv();
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .with_writer(io::stderr)
-        .init();
+#[cfg(windows)]
+#[derive(Debug, Subcommand)]
+enum ServiceAction {
+    /// Install (or update) and start the service. Copies this executable and the `.env` to
+    /// `%ProgramData%\sc-bridge`; logs go to its `logs` folder.
+    Install,
+    /// Stop and remove the service. Keeps `%ProgramData%\sc-bridge`.
+    Uninstall,
+}
 
+#[derive(Debug, Args)]
+struct RunArgs {
+    #[command(flatten)]
+    mqtt: MqttArgs,
+    #[command(flatten)]
+    publish: PublishArgs,
+}
+
+/// `sc-bridge run` configured from the environment alone (the Windows service).
+#[cfg(windows)]
+#[derive(Debug, Parser)]
+struct EnvOnly {
+    #[command(flatten)]
+    game: GameArgs,
+    #[command(flatten)]
+    run: RunArgs,
+}
+
+fn main() -> ExitCode {
+    #[cfg(windows)]
+    if service::is_service_launch() {
+        let home = service::home();
+        let _ = dotenvy::from_path(home.join(".env"));
+        let _guard = init_logging(Some(&service::log_dir()));
+        return service::dispatch();
+    }
+
+    load_env();
     let cli = Cli::parse();
-    match run(cli).await {
+    let _guard = init_logging(cli.log_dir.as_deref());
+    let result = match runtime() {
+        Ok(runtime) => runtime.block_on(run(cli)),
+        Err(error) => Err(error),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         // `sc-bridge dump | head` closes the pipe early; that is not an error.
         Err(Error::Io(error)) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
@@ -88,47 +138,133 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run(cli: Cli) -> Result<(), Error> {
+/// `.env` from the working directory, then from next to the executable. A variable already set
+/// wins over both, and the first file over the second. A missing file is fine.
+fn load_env() {
+    let _ = dotenvy::dotenv();
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_owned))
+    {
+        let _ = dotenvy::from_path(dir.join(".env"));
+    }
+}
+
+fn runtime() -> Result<tokio::runtime::Runtime, Error> {
+    Ok(tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?)
+}
+
+/// Logs to stderr (`RUST_LOG`, default `info`), and to daily files in `log_dir` if given.
+fn init_logging(log_dir: Option<&Path>) -> Option<WorkerGuard> {
+    let filter = || EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let stderr = tracing_subscriber::fmt::layer()
+        .with_writer(io::stderr)
+        .with_filter(filter());
+    let mut problem = None;
+    let (file, guard) = match log_dir.map(|dir| {
+        RollingFileAppender::builder()
+            .rotation(Rotation::DAILY)
+            .filename_prefix("sc-bridge")
+            .filename_suffix("log")
+            .max_log_files(7)
+            .build(dir)
+    }) {
+        Some(Ok(appender)) => {
+            let (writer, guard) = tracing_appender::non_blocking(appender);
+            let layer = tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(writer)
+                .with_filter(filter());
+            (Some(layer), Some(guard))
+        }
+        Some(Err(error)) => {
+            problem = Some(error);
+            (None, None)
+        }
+        None => (None, None),
+    };
+    tracing_subscriber::registry()
+        .with(stderr)
+        .with(file)
+        .init();
+    if let Some(error) = problem {
+        tracing::warn!("cannot write logs to files: {error}");
+    }
+    guard
+}
+
+fn connect_game(game: &GameArgs) -> Result<Game, Error> {
     let passphrase = passphrase_from_env()?;
     if passphrase.is_none() {
         tracing::warn!("{PASSPHRASE_ENV} is not set; the game will refuse the connection");
     }
-    let mut game = Game::connect(&cli.game.game_addr, passphrase);
+    Ok(Game::connect(&game.game_addr, passphrase))
+}
 
+async fn run_bridge(
+    game_args: &GameArgs,
+    args: RunArgs,
+    shutdown: impl Future<Output = ()>,
+) -> Result<(), Error> {
+    let RunArgs { mqtt, publish } = args;
+    let mut game = connect_game(game_args)?;
+    let settings = MqttSettings {
+        host: mqtt.mqtt_host,
+        port: mqtt.mqtt_port,
+        username: mqtt.mqtt_username,
+        password: mqtt_password_from_env(),
+        client_id: mqtt.mqtt_client_id,
+        base: mqtt.base_topic,
+    };
+    let fields = select(
+        &parse_patterns(&publish.fields_include),
+        &parse_patterns(&publish.fields_exclude),
+    );
+    tracing::info!(
+        game = game_args.game_addr,
+        broker = format!("{}:{}", settings.host, settings.port),
+        base = settings.base,
+        fields = fields.len(),
+        "starting bridge"
+    );
+    let options = BridgeOptions {
+        fields,
+        min_interval: Duration::from_millis(publish.publish_interval_ms),
+        commands: publish.enable_commands,
+        discovery_prefix: publish.ha_discovery.then_some(publish.ha_discovery_prefix),
+    };
+    bridge::run(&mut game, &settings, options, shutdown).await
+}
+
+/// The bridge with settings from the environment only, until `shutdown`; used by the service.
+#[cfg(windows)]
+fn run_bridge_from_env(shutdown: impl Future<Output = ()>) -> Result<(), Error> {
+    let cli =
+        EnvOnly::try_parse_from(["sc-bridge"]).map_err(|e| io::Error::other(e.to_string()))?;
+    runtime()?.block_on(run_bridge(&cli.game, cli.run, shutdown))
+}
+
+async fn run(cli: Cli) -> Result<(), Error> {
     match cli.command {
-        Command::Run { mqtt, publish } => {
-            let settings = MqttSettings {
-                host: mqtt.mqtt_host,
-                port: mqtt.mqtt_port,
-                username: mqtt.mqtt_username,
-                password: mqtt_password_from_env(),
-                client_id: mqtt.mqtt_client_id,
-                base: mqtt.base_topic,
-            };
-            let fields = select(
-                &parse_patterns(&publish.fields_include),
-                &parse_patterns(&publish.fields_exclude),
-            );
-            tracing::info!(
-                game = cli.game.game_addr,
-                broker = format!("{}:{}", settings.host, settings.port),
-                base = settings.base,
-                fields = fields.len(),
-                "starting bridge"
-            );
-            let options = BridgeOptions {
-                fields,
-                min_interval: Duration::from_millis(publish.publish_interval_ms),
-                commands: publish.enable_commands,
-                discovery_prefix: publish.ha_discovery.then_some(publish.ha_discovery_prefix),
-            };
+        Command::Run(args) => {
             let shutdown = async {
                 let _ = tokio::signal::ctrl_c().await;
                 tracing::info!("shutting down");
             };
-            bridge::run(&mut game, &settings, options, shutdown).await
+            run_bridge(&cli.game, args, shutdown).await
+        }
+        #[cfg(windows)]
+        Command::Service { action } => {
+            let result = match action {
+                ServiceAction::Install => service::install(),
+                ServiceAction::Uninstall => service::uninstall(),
+            };
+            result.map_err(|e| Error::Io(io::Error::other(e.to_string())))
         }
         Command::Dump { count, compact } => {
+            let mut game = connect_game(&cli.game)?;
             let options = DumpOptions { count, compact };
             let mut stdout = io::stdout().lock();
             tokio::select! {
@@ -141,6 +277,7 @@ async fn run(cli: Cli) -> Result<(), Error> {
             timeout,
             output,
         } => {
+            let mut game = connect_game(&cli.game)?;
             let actions = game.wait_for_actions(Duration::from_secs(timeout)).await?;
             let text = format_actions(&actions, format);
             match output {

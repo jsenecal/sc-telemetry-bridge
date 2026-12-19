@@ -60,6 +60,10 @@ jobs:
           key: ${{ matrix.target }}
           cache-directories: ~/.cache/cargo-xwin
 
+      - name: Clippy (target-specific code, e.g. the Windows service)
+        # Lib and binary only: the test broker's dependencies need clang-cl on Windows.
+        run: ${{ matrix.cargo }} clippy --locked --target ${{ matrix.target }} --lib --bins -- -D warnings
+
       - name: Build
         run: ${{ matrix.cargo }} build --release --locked --target ${{ matrix.target }}
 

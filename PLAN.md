@@ -4,9 +4,10 @@ Bridge between the Star Citizen Game Telemetry API (Alpha 5.0, `sc.game.telemetr
 MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch displays can act
 as a home-made StarDeck.
 
-Status: Rust (switched from Python 2026-12-18). Milestones 1-6 done (bridge, MQTT, commands, HA
-discovery), tested against the SDK mock and an in-process broker. `dump` works against the real
-game; `run` not yet tried against the real game or the cluster broker. Next: milestone 7 (Windows deployment), then 8-9.
+Status: Rust (switched from Python 2026-12-18). Milestones 1-7 done (bridge, MQTT, commands, HA
+discovery, Windows service), tested against the SDK mock and an in-process broker. `dump`
+works against the real game; `run` and the service not yet tried against the real game or the
+cluster broker. Next: milestones 9 (HA examples) and 8 (ESPHome CYD).
 
 ## 1. What the game exposes
 
@@ -178,10 +179,13 @@ Publishing rules:
    StarDeck's destructive actions, 200 ms debounce, result on `sc/cmd/result`, every command
    logged.
 6. [x] HA discovery from the catalog, republished on HA birth.
-7. Windows deployment: CI already builds the static `.exe` (cargo-xwin) and a static Linux
-   binary (musl), uploads them as artifacts and publishes them on `v*` tags. Remaining: run at logon
-   (Task Scheduler) or as a service (WinSW / NSSM, or the `windows-service` crate), logs to a
-   file, passphrase from env or Windows Credential Manager (`keyring` crate).
+7. [x] Windows deployment. CI builds the static `.exe` (cargo-xwin) and a static Linux binary
+   (musl), lints both targets, and publishes them on `v*` tags. `sc-bridge service install`
+   (`windows-service` crate) installs an auto-start service running as `LocalService`, with its
+   own copy of the executable and a locked-down `.env` in `%ProgramData%\sc-bridge`, daily log
+   files, and restart on failure. `SCB_LOG_DIR` gives file logs to any command. Not done:
+   Windows Credential Manager, since a `LocalService` service cannot read the player's stored
+   credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.
 8. ESPHome CYD config in `esphome/`: LVGL page with shield gauge (per face), hull bar, quantum
    state + ETA, annunciator tiles, buttons for gear, lights, doors, master mode.
 9. Example HA automations in `docs/` (lamp red on shield MAJOR, blue pulse while quantum

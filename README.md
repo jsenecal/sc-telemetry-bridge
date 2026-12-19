@@ -63,12 +63,40 @@ sc-bridge dump -n 5         # print five decoded frames (--compact for one line 
 
 Secrets are read only from the environment or `.env`, never from flags: `SCB_PASSPHRASE` (game)
 and `SCB_MQTT_PASSWORD` (broker). Every other setting is in `.env.example` and in
-`sc-bridge run --help`. Set `RUST_LOG=debug` for more logging.
+`sc-bridge run --help`. Set `RUST_LOG=debug` for more logging, and `SCB_LOG_DIR` to also log
+to daily files. A `.env` next to the executable is read too.
 
 MQTT topics: `sc/state/<field_id>` for each field of the SDK's field catalog (shields, gear,
 qt_eta, oxygen, ...), `sc/alert/<field_id>` for fields with warning limits, `sc/bridge/status`,
 `sc/actions`, `sc/events`. The full contract is in `PLAN.md` section 4. Home Assistant picks
 everything up through MQTT discovery as one "Star Citizen" device.
+
+### Windows service
+
+To run the bridge in the background from boot, without a console window, open an
+**administrator** prompt in the folder holding `sc-bridge.exe` and your `.env`, then run:
+
+```
+sc-bridge.exe service install
+```
+
+This command:
+- copies the executable and the `.env` to `%ProgramData%\sc-bridge`;
+- restricts that `.env` to the service account and administrators, because it holds the
+  passphrase and the broker password;
+- registers the service `sc-bridge` ("Star Citizen Telemetry Bridge"), which starts
+  automatically, runs as the unprivileged `LocalService` account, and restarts after a failure;
+- starts the service.
+
+The bridge waits for the game: `sc/bridge/status` shows `game_offline` until you launch it.
+
+- Logs: `%ProgramData%\sc-bridge\logs\sc-bridge.<date>.log`, kept 7 days.
+- Changing settings: edit `%ProgramData%\sc-bridge\.env` (as administrator), then restart the
+  service (`sc stop sc-bridge` and `sc start sc-bridge`, or `services.msc`).
+- Upgrading: run `service install` again from the new version's folder. It stops the service,
+  replaces the executable, keeps the `.env`, and starts the service again.
+- Removing: `sc-bridge.exe service uninstall`. `%ProgramData%\sc-bridge` stays; delete it to
+  remove the config and logs.
 
 ### Commands
 
