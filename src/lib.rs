@@ -4,9 +4,13 @@
 //! the bridge status model and the commands of the `sc-bridge` binary.
 
 pub mod actions;
+pub mod alerts;
 pub mod config;
 pub mod dump;
+pub mod encode;
+pub mod fields;
 pub mod game;
+pub mod state;
 pub mod status;
 
 use std::io;

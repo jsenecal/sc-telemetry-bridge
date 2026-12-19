@@ -19,6 +19,7 @@ path = "src/main.rs"
 # the submodule's pinned tag is the single source of truth for the SDK version.
 sc-telemetry-client = { path = "vendor/starcitizen-sdk/crates/sc-telemetry-client" }
 sc-telemetry-proto = { path = "vendor/starcitizen-sdk/crates/sc-telemetry-proto" }
+sc-field-catalog = { path = "vendor/starcitizen-sdk/crates/sc-field-catalog" }
 clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
 thiserror = "2"
