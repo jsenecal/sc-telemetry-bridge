@@ -58,6 +58,10 @@ enum Command {
         /// Seconds to wait for the game.
         #[arg(long, default_value_t = 15)]
         timeout: u64,
+        /// Write to this file (UTF-8) instead of stdout. Use it on Windows: PowerShell's `>`
+        /// writes UTF-16.
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
     },
 }
 
@@ -132,9 +136,20 @@ async fn run(cli: Cli) -> Result<(), Error> {
                 _ = tokio::signal::ctrl_c() => Ok(()),
             }
         }
-        Command::Actions { format, timeout } => {
+        Command::Actions {
+            format,
+            timeout,
+            output,
+        } => {
             let actions = game.wait_for_actions(Duration::from_secs(timeout)).await?;
-            print!("{}", format_actions(&actions, format));
+            let text = format_actions(&actions, format);
+            match output {
+                Some(path) => {
+                    std::fs::write(&path, text)?;
+                    tracing::info!(path = %path.display(), actions = actions.len(), "wrote action list");
+                }
+                None => print!("{text}"),
+            }
             Ok(())
         }
     }

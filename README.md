@@ -57,6 +57,7 @@ is required by the Star Citizen Developer Terms.
 cp .env.example .env        # set SCB_PASSPHRASE from the game options, and the MQTT settings
 sc-bridge run               # the bridge: game telemetry -> MQTT (+ Home Assistant discovery)
 sc-bridge actions           # list the actions the game lets us trigger
+sc-bridge actions --format markdown -o actions.md   # to a UTF-8 file (PowerShell's > writes UTF-16)
 sc-bridge dump -n 5         # print five decoded frames (--compact for one line each)
 ```
 
