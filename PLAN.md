@@ -187,10 +187,11 @@ Publishing rules:
    Windows Credential Manager, since a `LocalService` service cannot read the player's stored
    credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.
 8. [x] ESPHome displays in `esphome/` for Guition's ESP32-P4 panels (ESPHome pinned in
-   `esphome/mise.toml`): a full landscape cockpit for the 7" JC1060P470 and 10.1" JC8012P4A1
-   (shields and faces, hull, speed, quantum, ten annunciators, six command buttons that show the
-   game's state) and a compact one for the 4.3" JC4880P443 (shields, hull, quantum, gear and
-   lights). Shared base, per-board hardware files, relative layouts. Validated and compiled
+   `esphome/mise.toml`): a complete HUD for the 10.1" JC8012P4A1 with flight, driving and
+   on-foot pages chosen from `locomotion` and `veh_type`, and tiles that toggle their system
+   with the catalog's action; a full landscape cockpit for the 7" JC1060P470 (shields and
+   faces, hull, speed, quantum, ten annunciators, six command buttons that show the game's
+   state); and a compact one for the 4.3" JC4880P443 (shields, hull, quantum, gear and lights). Shared base, per-board hardware files, relative layouts. Validated and compiled
    for all three, not yet flashed.
 9. [x] `docs/home-assistant.md`: entities (predictable `sc_<field_id>` ids through
    `default_entity_id`), the no-automated-actions rule, example automations (shields, quantum,

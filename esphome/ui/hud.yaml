@@ -1,0 +1,2755 @@
+# Complete HUD for the 10.1" (1280x800, landscape), with one page per situation, chosen
+# automatically: FLIGHT (seated in a spaceship), DRIVING (seated in a ground vehicle, grav-lev
+# or boat) and ON FOOT (walking, EVA, or anything else). Changing page is a display update
+# only; nothing is sent to the game.
+#
+# Status tiles: blue on, grey off, amber moving, dark not installed or no value. A tile with an
+# action toggles its system when tapped (the action is the one the SDK field catalog gives for
+# that field); PWR ALL and CORE need a long press. Buttons publish a command only when touched,
+# never in reaction to telemetry (Star Citizen Developer Terms); they need
+# SCB_ENABLE_COMMANDS=true on the bridge.
+#
+# Needs the substitutions font_tile, font_small, font_mid, font_big and arc_size.
+# Generated from the field catalog; edit freely.
+
+substitutions:
+  c_muted: "0x7A8694"
+
+text_sensor:
+  - platform: mqtt_subscribe
+    id: t_state_health
+    topic: ${base}/state/health
+    on_value:
+      - lvgl.label.update:
+          id: ft_health_big
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: ft_health
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_health
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_health
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_alert_health
+    topic: ${base}/alert/health
+    on_value:
+      - lvgl.label.update:
+          id: ft_health_big
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: ft_health
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: fl_health
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: dr_health
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+
+  - platform: mqtt_subscribe
+    id: t_state_oxygen
+    topic: ${base}/state/oxygen
+    on_value:
+      - lvgl.label.update:
+          id: ft_oxygen_big
+          text: !lambda 'return x == "none" ? std::string("-") : x + "%";'
+      - lvgl.label.update:
+          id: ft_oxygen
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.label.update:
+          id: fl_oxygen
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.label.update:
+          id: dr_oxygen
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+
+  - platform: mqtt_subscribe
+    id: t_alert_oxygen
+    topic: ${base}/alert/oxygen
+    on_value:
+      - lvgl.label.update:
+          id: ft_oxygen_big
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: ft_oxygen
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: fl_oxygen
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: dr_oxygen
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+
+  - platform: mqtt_subscribe
+    id: t_state_player_name
+    topic: ${base}/state/player_name
+    on_value:
+      - lvgl.label.update:
+          id: ft_pilot
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_pilot
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_pilot
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_body_temp
+    topic: ${base}/state/body_temp
+    on_value:
+      - lvgl.label.update:
+          id: ft_body_temp
+          text: !lambda 'return x == "none" ? std::string("-") : x + " C";'
+      - lvgl.label.update:
+          id: fl_body_temp
+          text: !lambda 'return x == "none" ? std::string("-") : x + " C";'
+      - lvgl.label.update:
+          id: dr_body_temp
+          text: !lambda 'return x == "none" ? std::string("-") : x + " C";'
+
+  - platform: mqtt_subscribe
+    id: t_alert_body_temp
+    topic: ${base}/alert/body_temp
+    on_value:
+      - lvgl.label.update:
+          id: ft_body_temp
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: fl_body_temp
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: dr_body_temp
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+
+  - platform: mqtt_subscribe
+    id: t_state_heart_rate
+    topic: ${base}/state/heart_rate
+    on_value:
+      - lvgl.label.update:
+          id: ft_heart_rate
+          text: !lambda 'return x == "none" ? std::string("-") : x + " BPM";'
+      - lvgl.label.update:
+          id: fl_heart_rate
+          text: !lambda 'return x == "none" ? std::string("-") : x + " BPM";'
+      - lvgl.label.update:
+          id: dr_heart_rate
+          text: !lambda 'return x == "none" ? std::string("-") : x + " BPM";'
+
+  - platform: mqtt_subscribe
+    id: t_state_hunger
+    topic: ${base}/state/hunger
+    on_value:
+      - lvgl.label.update:
+          id: ft_hunger
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_hunger
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_hunger
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_thirst
+    topic: ${base}/state/thirst
+    on_value:
+      - lvgl.label.update:
+          id: ft_thirst
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_thirst
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_thirst
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_intoxication
+    topic: ${base}/state/intoxication
+    on_value:
+      - lvgl.label.update:
+          id: ft_intoxication
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_intoxication
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_intoxication
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_gravity
+    topic: ${base}/state/gravity
+    on_value:
+      - lvgl.label.update:
+          id: ft_gravity
+          text: !lambda 'return x == "none" ? std::string("-") : x + " G";'
+      - lvgl.label.update:
+          id: fl_gravity
+          text: !lambda 'return x == "none" ? std::string("-") : x + " G";'
+
+  - platform: mqtt_subscribe
+    id: t_state_pressure
+    topic: ${base}/state/pressure
+    on_value:
+      - lvgl.label.update:
+          id: ft_pressure
+          text: !lambda 'return x == "none" ? std::string("-") : x + " hPa";'
+      - lvgl.label.update:
+          id: fl_pressure
+          text: !lambda 'return x == "none" ? std::string("-") : x + " hPa";'
+
+  - platform: mqtt_subscribe
+    id: t_state_ext_temp
+    topic: ${base}/state/ext_temp
+    on_value:
+      - lvgl.label.update:
+          id: ft_ext_temp
+          text: !lambda 'return x == "none" ? std::string("-") : x + " C";'
+      - lvgl.label.update:
+          id: fl_ext_temp
+          text: !lambda 'return x == "none" ? std::string("-") : x + " C";'
+
+  - platform: mqtt_subscribe
+    id: t_alert_ext_temp
+    topic: ${base}/alert/ext_temp
+    on_value:
+      - lvgl.label.update:
+          id: ft_ext_temp
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: fl_ext_temp
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+
+  - platform: mqtt_subscribe
+    id: t_state_ambient_radiation
+    topic: ${base}/state/ambient_radiation
+    on_value:
+      - lvgl.label.update:
+          id: ft_ambient_radiation
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_ambient_radiation
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_alert_ambient_radiation
+    topic: ${base}/alert/ambient_radiation
+    on_value:
+      - lvgl.label.update:
+          id: ft_ambient_radiation
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+      - lvgl.label.update:
+          id: fl_ambient_radiation
+          text_color: !lambda |-
+            if (x == "warning") return lv_color_hex(${c_warn});
+            if (x == "danger" || x == "critical") return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_text});
+
+  - platform: mqtt_subscribe
+    id: t_state_breathable
+    topic: ${base}/state/breathable
+    on_value:
+      - lvgl.label.update:
+          id: ft_breathable
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_breathable
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_locomotion
+    topic: ${base}/state/locomotion
+    on_value:
+      - lvgl.label.update:
+          id: ft_locomotion
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - script.execute: choose_page
+
+  - platform: mqtt_subscribe
+    id: t_state_location
+    topic: ${base}/state/location
+    on_value:
+      - lvgl.label.update:
+          id: ft_where
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: ft_location
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_location
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_location
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_location_system
+    topic: ${base}/state/location_system
+    on_value:
+      - lvgl.label.update:
+          id: ft_where_system
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: ft_system
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_system
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_system
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_jurisdiction
+    topic: ${base}/state/jurisdiction
+    on_value:
+      - lvgl.label.update:
+          id: ft_where_law
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: ft_law
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_law
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_law
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_crime_stat
+    topic: ${base}/state/crime_stat
+    on_value:
+      - lvgl.label.update:
+          id: ft_where_cs
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: ft_cs
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_cs
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_cs
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_uec
+    topic: ${base}/state/uec
+    on_value:
+      - lvgl.label.update:
+          id: ft_where_uec
+          text: !lambda 'return x == "none" ? std::string("-") : x + " aUEC";'
+      - lvgl.label.update:
+          id: ft_uec
+          text: !lambda 'return x == "none" ? std::string("-") : x + " aUEC";'
+      - lvgl.label.update:
+          id: fl_uec
+          text: !lambda 'return x == "none" ? std::string("-") : x + " aUEC";'
+      - lvgl.label.update:
+          id: dr_uec
+          text: !lambda 'return x == "none" ? std::string("-") : x + " aUEC";'
+
+  - platform: mqtt_subscribe
+    id: t_state_veh_manufacturer
+    topic: ${base}/state/veh_manufacturer
+    on_value:
+      - lvgl.label.update:
+          id: ft_mfr
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_mfr
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_mfr
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_veh_name
+    topic: ${base}/state/veh_name
+    on_value:
+      - lvgl.label.update:
+          id: ft_vehicle
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: fl_vehicle
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_vehicle
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_bridge_status
+    topic: ${base}/bridge/status
+    on_value:
+      - lvgl.label.update:
+          id: ft_status
+          text: !lambda 'return x == "online" ? std::string("") : x;'
+      - lvgl.label.update:
+          id: fl_status
+          text: !lambda 'return x == "online" ? std::string("") : x;'
+      - lvgl.label.update:
+          id: dr_status
+          text: !lambda 'return x == "online" ? std::string("") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_armistice_zone
+    topic: ${base}/state/armistice_zone
+    on_value:
+      - lvgl.widget.update:
+          id: ft_tile_armistice
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: fl_tile_armistice
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_armistice
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_speed
+    topic: ${base}/state/speed
+    on_value:
+      - lvgl.label.update:
+          id: fl_speed
+          text: !lambda 'return x == "none" ? std::string("-") : x + " km/h";'
+      - lvgl.label.update:
+          id: dr_speed
+          text: !lambda 'return x == "none" ? std::string("-") : x + " km/h";'
+
+  - platform: mqtt_subscribe
+    id: t_state_alt
+    topic: ${base}/state/alt
+    on_value:
+      - lvgl.label.update:
+          id: fl_alt
+          text: !lambda 'return x == "none" ? std::string("-") : x + " m";'
+
+  - platform: mqtt_subscribe
+    id: t_state_radar_alt
+    topic: ${base}/state/radar_alt
+    on_value:
+      - lvgl.label.update:
+          id: fl_radar_alt
+          text: !lambda 'return x == "none" ? std::string("-") : x + " m";'
+
+  - platform: mqtt_subscribe
+    id: t_state_vsi
+    topic: ${base}/state/vsi
+    on_value:
+      - lvgl.label.update:
+          id: fl_vsi
+          text: !lambda 'return x == "none" ? std::string("-") : x + " m/s";'
+
+  - platform: mqtt_subscribe
+    id: t_state_heading
+    topic: ${base}/state/heading
+    on_value:
+      - lvgl.label.update:
+          id: fl_heading
+          text: !lambda 'return x == "none" ? std::string("-") : x + " deg";'
+      - lvgl.label.update:
+          id: dr_heading
+          text: !lambda 'return x == "none" ? std::string("-") : x + " deg";'
+
+  - platform: mqtt_subscribe
+    id: t_state_g_current
+    topic: ${base}/state/g_current
+    on_value:
+      - lvgl.label.update:
+          id: fl_g_current
+          text: !lambda 'return x == "none" ? std::string("-") : x + " G";'
+
+  - platform: mqtt_subscribe
+    id: t_state_g_max
+    topic: ${base}/state/g_max
+    on_value:
+      - lvgl.label.update:
+          id: fl_g_max
+          text: !lambda 'return x == "none" ? std::string("-") : x + " G";'
+
+  - platform: mqtt_subscribe
+    id: t_state_atmo_density
+    topic: ${base}/state/atmo_density
+    on_value:
+      - lvgl.label.update:
+          id: fl_atmo_density
+          text: !lambda 'return x == "none" ? std::string("-") : x + " kg/m3";'
+
+  - platform: mqtt_subscribe
+    id: t_state_master_mode
+    topic: ${base}/state/master_mode
+    on_value:
+      - lvgl.label.update:
+          id: fl_master_mode
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_boost_reserves
+    topic: ${base}/state/boost_reserves
+    on_value:
+      - lvgl.bar.update:
+          id: fl_bar_boost
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+      - lvgl.bar.update:
+          id: dr_bar_boost_reserves
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+
+  - platform: mqtt_subscribe
+    id: t_state_qt_state
+    topic: ${base}/state/qt_state
+    on_value:
+      - lvgl.label.update:
+          id: fl_qt
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_qt_dest
+    topic: ${base}/state/qt_dest
+    on_value:
+      - lvgl.label.update:
+          id: fl_qt_dest
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_qt_dist
+    topic: ${base}/state/qt_dist
+    on_value:
+      - lvgl.label.update:
+          id: fl_qt_dist
+          text: !lambda 'return x == "none" ? std::string("-") : x + " m";'
+
+  - platform: mqtt_subscribe
+    id: t_state_qt_eta
+    topic: ${base}/state/qt_eta
+    on_value:
+      - lvgl.label.update:
+          id: fl_qt_eta
+          text: !lambda |-
+            auto s = parse_number<int>(x);
+            if (!s.has_value()) return std::string("-");
+            char buf[24];
+            snprintf(buf, sizeof(buf), "%d:%02d", *s / 60, *s % 60);
+            return std::string(buf);
+
+  - platform: mqtt_subscribe
+    id: t_state_qt_spool
+    topic: ${base}/state/qt_spool
+    on_value:
+      - lvgl.bar.update:
+          id: fl_bar_qt_spool
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+
+  - platform: mqtt_subscribe
+    id: t_state_qt_calib
+    topic: ${base}/state/qt_calib
+    on_value:
+      - lvgl.bar.update:
+          id: fl_bar_qt_calib
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+
+  - platform: mqtt_subscribe
+    id: t_state_qt_fuel
+    topic: ${base}/state/qt_fuel
+    on_value:
+      - lvgl.bar.update:
+          id: fl_bar_qt_fuel
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+
+  - platform: mqtt_subscribe
+    id: t_state_h2_fuel
+    topic: ${base}/state/h2_fuel
+    on_value:
+      - lvgl.bar.update:
+          id: fl_bar_h2_fuel
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+      - lvgl.bar.update:
+          id: dr_bar_h2_fuel
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+
+  - platform: mqtt_subscribe
+    id: t_state_shields
+    topic: ${base}/state/shields
+    on_value:
+      - lvgl.arc.update:
+          id: fl_arc_shields
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+      - lvgl.label.update:
+          id: fl_shields
+          text: !lambda 'return x == "none" ? std::string("-") : x + "%";'
+      - lvgl.arc.update:
+          id: dr_arc_shields
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+      - lvgl.label.update:
+          id: dr_shields
+          text: !lambda 'return x == "none" ? std::string("-") : x + "%";'
+
+  - platform: mqtt_subscribe
+    id: t_state_shield_front
+    topic: ${base}/state/shield_front
+    on_value:
+      - lvgl.label.update:
+          id: fl_sf
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.label.update:
+          id: dr_sf
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+
+  - platform: mqtt_subscribe
+    id: t_state_shield_back
+    topic: ${base}/state/shield_back
+    on_value:
+      - lvgl.label.update:
+          id: fl_sb
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.label.update:
+          id: dr_sb
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+
+  - platform: mqtt_subscribe
+    id: t_state_shield_left
+    topic: ${base}/state/shield_left
+    on_value:
+      - lvgl.label.update:
+          id: fl_sl
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.label.update:
+          id: dr_sl
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+
+  - platform: mqtt_subscribe
+    id: t_state_shield_right
+    topic: ${base}/state/shield_right
+    on_value:
+      - lvgl.label.update:
+          id: fl_sr
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.label.update:
+          id: dr_sr
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+
+  - platform: mqtt_subscribe
+    id: t_state_hull
+    topic: ${base}/state/hull
+    on_value:
+      - lvgl.label.update:
+          id: fl_hull
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.bar.update:
+          id: fl_bar_hull
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+      - lvgl.label.update:
+          id: dr_hull
+          text: !lambda 'return x == "none" ? std::string("-") : x + " %";'
+      - lvgl.bar.update:
+          id: dr_bar_hull
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+
+  - platform: mqtt_subscribe
+    id: t_state_crew_role
+    topic: ${base}/state/crew_role
+    on_value:
+      - lvgl.label.update:
+          id: fl_role
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_role
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_seat_name
+    topic: ${base}/state/seat_name
+    on_value:
+      - lvgl.label.update:
+          id: fl_seat
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_seat
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_core
+    topic: ${base}/state/ifcs_core
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_core
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_stability
+    topic: ${base}/state/ifcs_stability
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_stability
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_coupled
+    topic: ${base}/state/ifcs_coupled
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_coupled
+          bg_color: !lambda |-
+            if (x == "OFF") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_esp
+    topic: ${base}/state/ifcs_esp
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_esp
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_gravity_comp
+    topic: ${base}/state/ifcs_gravity_comp
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_gravity_comp
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_g_safe
+    topic: ${base}/state/ifcs_g_safe
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_g_safe
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_cruise
+    topic: ${base}/state/ifcs_cruise
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_cruise
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_speed_limiter
+    topic: ${base}/state/ifcs_speed_limiter
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_speed_limiter
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_prox_assist
+    topic: ${base}/state/ifcs_prox_assist
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_prox_assist
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_prox_assist_landing
+    topic: ${base}/state/ifcs_prox_assist_landing
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_prox_assist_landing
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_wind_comp
+    topic: ${base}/state/ifcs_wind_comp
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_wind_comp
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ifcs_command_behaviour
+    topic: ${base}/state/ifcs_command_behaviour
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_ifcs_command_behaviour
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_gear
+    topic: ${base}/state/gear
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_gear
+          bg_color: !lambda |-
+            if (x == "DEPLOYED") return lv_color_hex(${c_accent});
+            if (x == "DEPLOYING") return lv_color_hex(${c_warn});
+            if (x == "RETRACTING") return lv_color_hex(${c_warn});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_vtol
+    topic: ${base}/state/vtol
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_vtol
+          bg_color: !lambda |-
+            if (x == "DEPLOYED") return lv_color_hex(${c_accent});
+            if (x == "DEPLOYING") return lv_color_hex(${c_warn});
+            if (x == "RETRACTING") return lv_color_hex(${c_warn});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_transformation
+    topic: ${base}/state/transformation
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_transformation
+          bg_color: !lambda |-
+            if (x == "DEPLOYED") return lv_color_hex(${c_accent});
+            if (x == "DEPLOYING") return lv_color_hex(${c_warn});
+            if (x == "RETRACTING") return lv_color_hex(${c_warn});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_lights
+    topic: ${base}/state/lights
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_lights
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_lights
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_doors_open
+    topic: ${base}/state/doors_open
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_doors_open
+          bg_color: !lambda |-
+            if (x == "OPENED") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_doors_open
+          bg_color: !lambda |-
+            if (x == "OPENED") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_doors_lock
+    topic: ${base}/state/doors_lock
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_doors_lock
+          bg_color: !lambda |-
+            if (x == "LOCKED") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_doors_lock
+          bg_color: !lambda |-
+            if (x == "LOCKED") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_light_amp
+    topic: ${base}/state/light_amp
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_light_amp
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_light_amp
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_is_landed
+    topic: ${base}/state/is_landed
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_is_landed
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_master_spooled
+    topic: ${base}/state/master_spooled
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_master_spooled
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_boost_engaged
+    topic: ${base}/state/boost_engaged
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_boost_engaged
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_boost_engaged
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_all
+    topic: ${base}/state/pwr_all
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_all
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_pwr_all
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_engines
+    topic: ${base}/state/pwr_engines
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_engines
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_pwr_engines
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_weapons
+    topic: ${base}/state/pwr_weapons
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_weapons
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_pwr_weapons
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_shields
+    topic: ${base}/state/pwr_shields
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_shields
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_pwr_shields
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_plants
+    topic: ${base}/state/pwr_plants
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_plants
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_coolers
+    topic: ${base}/state/pwr_coolers
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_coolers
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_life_support
+    topic: ${base}/state/pwr_life_support
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_life_support
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_gravity_gen
+    topic: ${base}/state/pwr_gravity_gen
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_gravity_gen
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_sensors
+    topic: ${base}/state/pwr_sensors
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_sensors
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_pwr_shield_emitters
+    topic: ${base}/state/pwr_shield_emitters
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_pwr_shield_emitters
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_gimbal
+    topic: ${base}/state/wpn_gimbal
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_wpn_gimbal
+          bg_color: !lambda |-
+            if (x == "OFF") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_wpn_gimbal
+          bg_color: !lambda |-
+            if (x == "OFF") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_stagger
+    topic: ${base}/state/wpn_stagger
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_wpn_stagger
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_wpn_stagger
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_prec_lines
+    topic: ${base}/state/wpn_prec_lines
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_wpn_prec_lines
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_wpn_prec_lines
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_single_pip
+    topic: ${base}/state/wpn_single_pip
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_wpn_single_pip
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_wpn_single_pip
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_lag_pip
+    topic: ${base}/state/wpn_lag_pip
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_wpn_lag_pip
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_wpn_lag_pip
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_pip_fade
+    topic: ${base}/state/wpn_pip_fade
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_wpn_pip_fade
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_wpn_pip_fade
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_magnified
+    topic: ${base}/state/wpn_magnified
+    on_value:
+      - lvgl.widget.update:
+          id: fl_tile_wpn_magnified
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_tile_wpn_magnified
+          bg_color: !lambda |-
+            if (x == "ON") return lv_color_hex(${c_accent});
+            if (x == "NOT_INSTALLED" || x == "none") return lv_color_hex(${c_panel});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_ready_count
+    topic: ${base}/state/wpn_ready_count
+    on_value:
+      - lvgl.label.update:
+          id: fl_wpn_ready_count
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_wpn_ready_count
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_total_count
+    topic: ${base}/state/wpn_total_count
+    on_value:
+      - lvgl.label.update:
+          id: fl_wpn_total_count
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_wpn_total_count
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_decoys
+    topic: ${base}/state/wpn_decoys
+    on_value:
+      - lvgl.label.update:
+          id: fl_wpn_decoys
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_wpn_decoys
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_noise
+    topic: ${base}/state/wpn_noise
+    on_value:
+      - lvgl.label.update:
+          id: fl_wpn_noise
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_wpn_noise
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_wpn_preset_name
+    topic: ${base}/state/wpn_preset_name
+    on_value:
+      - lvgl.label.update:
+          id: fl_wpn_preset_name
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+      - lvgl.label.update:
+          id: dr_wpn_preset_name
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_pwr
+    topic: ${base}/state/ann_pwr
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_pwr
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_pwr
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_wpn
+    topic: ${base}/state/ann_wpn
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_wpn
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_wpn
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_thr
+    topic: ${base}/state/ann_thr
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_thr
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_thr
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_shld
+    topic: ${base}/state/ann_shld
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_shld
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_shld
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_cool
+    topic: ${base}/state/ann_cool
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_cool
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_cool
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_qdrv
+    topic: ${base}/state/ann_qdrv
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_qdrv
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_qdrv
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_radr
+    topic: ${base}/state/ann_radr
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_radr
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_radr
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_prox
+    topic: ${base}/state/ann_prox
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_prox
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_prox
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_hit
+    topic: ${base}/state/ann_hit
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_hit
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_hit
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_ann_misl
+    topic: ${base}/state/ann_misl
+    on_value:
+      - lvgl.widget.update:
+          id: fl_ann_misl
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+      - lvgl.widget.update:
+          id: dr_ann_misl
+          bg_color: !lambda |-
+            if (x == "NOMINAL") return lv_color_hex(${c_ok});
+            if (x.rfind("MINOR", 0) == 0) return lv_color_hex(${c_warn});
+            if (x.rfind("MAJOR", 0) == 0) return lv_color_hex(${c_bad});
+            return lv_color_hex(${c_dim});
+
+  - platform: mqtt_subscribe
+    id: t_state_veh_type
+    topic: ${base}/state/veh_type
+    on_value:
+      - script.execute: choose_page
+
+script:
+  - id: choose_page
+    then:
+      - if:
+          condition:
+            lambda: 'return id(t_state_locomotion).state == "SEATED" && id(t_state_veh_type).state == "SPACESHIP";'
+          then:
+            - lvgl.page.show: page_flight
+          else:
+            - if:
+                condition:
+                  lambda: |-
+                    const auto &t = id(t_state_veh_type).state;
+                    return id(t_state_locomotion).state == "SEATED" &&
+                           (t == "GROUND" || t == "GRAVLEV" || t == "BOAT");
+                then:
+                  - lvgl.page.show: page_drive
+                else:
+                  - lvgl.page.show: page_foot
+
+lvgl:
+  default_font: ${font_small}
+  style_definitions:
+    - id: page_box
+      width: 100%
+      height: 100%
+      bg_opa: TRANSP
+      border_width: 0
+      pad_all: 8
+      pad_row: 6
+      pad_column: 6
+    - id: panel
+      bg_color: ${c_panel}
+      bg_opa: COVER
+      border_width: 0
+      radius: 8
+      pad_all: 10
+      pad_row: 4
+      pad_column: 8
+    - id: bare
+      bg_opa: TRANSP
+      border_width: 0
+      pad_all: 0
+      pad_row: 6
+      pad_column: 6
+    - id: row
+      width: 100%
+      height: SIZE_CONTENT
+      bg_opa: TRANSP
+      border_width: 0
+      pad_all: 0
+    - id: tile
+      text_font: ${font_tile}
+      bg_color: ${c_dim}
+      bg_opa: COVER
+      border_width: 0
+      radius: 6
+      pad_all: 0
+      text_color: ${c_text}
+    - id: cmd_button
+      bg_color: 0x1B2430
+      radius: 10
+      text_color: ${c_text}
+  pages:
+    - id: page_foot
+      bg_color: ${c_bg}
+      pad_all: 0
+      widgets:
+        - obj:
+            styles: page_box
+            layout: { type: flex, flex_flow: COLUMN }
+            widgets:
+              - obj:
+                  styles: bare
+                  width: 100%
+                  height: SIZE_CONTENT
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { id: ft_mfr, text: "-", text_color: "${c_muted}" }
+                    - label: { id: ft_vehicle, text: "-", text_font: "${font_mid}", text_color: "${c_text}" }
+                    - obj: { styles: bare, flex_grow: 1, height: 1 }
+                    - label: { id: ft_location, text: "-", text_color: "${c_text}" }
+                    - label: { id: ft_system, text: "-", text_color: "${c_muted}" }
+                    - label: { id: ft_law, text: "-", text_color: "${c_muted}" }
+                    - obj: { id: ft_tile_armistice, styles: tile, width: 110, height: 28, widgets: [label: { text: ARMISTICE, align: CENTER }] }
+                    - label: { text: "CS", text_color: "${c_muted}" }
+                    - label: { id: ft_cs, text: "-", text_color: "${c_text}" }
+                    - label: { id: ft_uec, text: "-", text_color: "${c_text}" }
+                    - label: { id: ft_status, text: "offline", text_color: "${c_warn}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 9
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - obj:
+                        styles: panel
+                        flex_grow: 3
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "VITALS", text_color: "${c_accent}" }
+                          - label: { id: ft_pilot, text: "-", text_font: "${font_mid}", text_color: "${c_text}" }
+                          - obj:
+                              styles: bare
+                              width: 100%
+                              height: SIZE_CONTENT
+                              layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER, flex_align_main: SPACE_AROUND }
+                              widgets:
+                                - label: { text: "HEALTH", text_color: "${c_muted}" }
+                                - label: { id: ft_health_big, text: "-", text_font: "${font_big}", text_color: "${c_text}" }
+                                - label: { text: "OXYGEN", text_color: "${c_muted}" }
+                                - label: { id: ft_oxygen_big, text: "-", text_font: "${font_big}", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HEALTH", text_color: "${c_muted}" }
+                                - label: { id: ft_health, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "OXYGEN", text_color: "${c_muted}" }
+                                - label: { id: ft_oxygen, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "BODY TEMP", text_color: "${c_muted}" }
+                                - label: { id: ft_body_temp, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HEART", text_color: "${c_muted}" }
+                                - label: { id: ft_heart_rate, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HUNGER", text_color: "${c_muted}" }
+                                - label: { id: ft_hunger, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "THIRST", text_color: "${c_muted}" }
+                                - label: { id: ft_thirst, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "DRUGS", text_color: "${c_muted}" }
+                                - label: { id: ft_intoxication, text: "-", text_color: "${c_text}" }
+                    - obj:
+                        styles: panel
+                        flex_grow: 2
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "ENVIRONMENT", text_color: "${c_accent}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "GRAVITY", text_color: "${c_muted}" }
+                                - label: { id: ft_gravity, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "PRESSURE", text_color: "${c_muted}" }
+                                - label: { id: ft_pressure, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "EXT TEMP", text_color: "${c_muted}" }
+                                - label: { id: ft_ext_temp, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "RADIATION", text_color: "${c_muted}" }
+                                - label: { id: ft_ambient_radiation, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "BREATHABLE", text_color: "${c_muted}" }
+                                - label: { id: ft_breathable, text: "-", text_color: "${c_text}" }
+                    - obj:
+                        styles: panel
+                        flex_grow: 2
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "LOCATION", text_color: "${c_accent}" }
+                          - label: { id: ft_where, text: "-", text_font: "${font_mid}", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "SYSTEM", text_color: "${c_muted}" }
+                                - label: { id: ft_where_system, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "JURISDICTION", text_color: "${c_muted}" }
+                                - label: { id: ft_where_law, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "CRIMESTAT", text_color: "${c_muted}" }
+                                - label: { id: ft_where_cs, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "WALLET", text_color: "${c_muted}" }
+                                - label: { id: ft_where_uec, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "MOVING", text_color: "${c_muted}" }
+                                - label: { id: ft_locomotion, text: "-", text_color: "${c_text}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 2
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "HELMET", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"toggleEquipHelmet","source":"${source}/helmet"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "FLASHLIGHT", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"toggle_flashlight","source":"${source}/flashlight"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "VISOR WIPE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"visor_wipe","source":"${source}/visor_wipe"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "MOBIGLAS", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"mobiglas","source":"${source}/mobiglas"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "STARMAP", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_starmap","source":"${source}/starmap"}'
+    - id: page_flight
+      bg_color: ${c_bg}
+      pad_all: 0
+      widgets:
+        - obj:
+            styles: page_box
+            layout: { type: flex, flex_flow: COLUMN }
+            widgets:
+              - obj:
+                  styles: bare
+                  width: 100%
+                  height: SIZE_CONTENT
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { id: fl_mfr, text: "-", text_color: "${c_muted}" }
+                    - label: { id: fl_vehicle, text: "-", text_font: "${font_mid}", text_color: "${c_text}" }
+                    - obj: { styles: bare, flex_grow: 1, height: 1 }
+                    - label: { id: fl_location, text: "-", text_color: "${c_text}" }
+                    - label: { id: fl_system, text: "-", text_color: "${c_muted}" }
+                    - label: { id: fl_law, text: "-", text_color: "${c_muted}" }
+                    - obj: { id: fl_tile_armistice, styles: tile, width: 110, height: 28, widgets: [label: { text: ARMISTICE, align: CENTER }] }
+                    - label: { text: "CS", text_color: "${c_muted}" }
+                    - label: { id: fl_cs, text: "-", text_color: "${c_text}" }
+                    - label: { id: fl_uec, text: "-", text_color: "${c_text}" }
+                    - label: { id: fl_status, text: "offline", text_color: "${c_warn}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 9
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - obj:
+                        styles: panel
+                        flex_grow: 1
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "FLIGHT", text_color: "${c_accent}" }
+                          - label: { id: fl_speed, text: "- km/h", text_font: "${font_big}", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "ALT", text_color: "${c_muted}" }
+                                - label: { id: fl_alt, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "R-ALT", text_color: "${c_muted}" }
+                                - label: { id: fl_radar_alt, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "VSI", text_color: "${c_muted}" }
+                                - label: { id: fl_vsi, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HDG", text_color: "${c_muted}" }
+                                - label: { id: fl_heading, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "G", text_color: "${c_muted}" }
+                                - label: { id: fl_g_current, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "G MAX", text_color: "${c_muted}" }
+                                - label: { id: fl_g_max, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "ATMO", text_color: "${c_muted}" }
+                                - label: { id: fl_atmo_density, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "MODE", text_color: "${c_muted}" }
+                                - label: { id: fl_master_mode, text: "-", text_color: "${c_text}" }
+                          - label: { text: "BOOST", text_color: "${c_muted}" }
+                          - bar: { id: fl_bar_boost, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                    - obj:
+                        styles: panel
+                        flex_grow: 1
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "SHIELDS", text_color: "${c_accent}" }
+                          - obj:
+                              styles: bare
+                              width: 100%
+                              flex_grow: 1
+                              widgets:
+                                - arc:
+                                    id: fl_arc_shields
+                                    align: CENTER
+                                    width: ${arc_size}
+                                    height: ${arc_size}
+                                    min_value: 0
+                                    max_value: 100
+                                    value: 0
+                                    adjustable: false
+                                    arc_width: 14
+                                    arc_color: 0x1B2430
+                                    indicator:
+                                      arc_width: 14
+                                      arc_color: ${c_accent}
+                                    knob:
+                                      bg_opa: TRANSP
+                                - label: { id: fl_shields, text: "-", text_font: "${font_big}", text_color: "${c_text}", align: CENTER }
+                          - obj:
+                              styles: bare
+                              width: 100%
+                              height: SIZE_CONTENT
+                              layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER, flex_align_main: SPACE_AROUND }
+                              widgets:
+                                - label: { text: "F", text_color: "${c_muted}" }
+                                - label: { id: fl_sf, text: "-", text_color: "${c_text}" }
+                                - label: { text: "B", text_color: "${c_muted}" }
+                                - label: { id: fl_sb, text: "-", text_color: "${c_text}" }
+                                - label: { text: "L", text_color: "${c_muted}" }
+                                - label: { id: fl_sl, text: "-", text_color: "${c_text}" }
+                                - label: { text: "R", text_color: "${c_muted}" }
+                                - label: { id: fl_sr, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HULL", text_color: "${c_muted}" }
+                                - label: { id: fl_hull, text: "-", text_color: "${c_text}" }
+                          - bar: { id: fl_bar_hull, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                    - obj:
+                        styles: panel
+                        flex_grow: 1
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "QUANTUM", text_color: "${c_accent}" }
+                          - label: { id: fl_qt, text: "-", text_font: "${font_big}", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "DEST", text_color: "${c_muted}" }
+                                - label: { id: fl_qt_dest, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "DIST", text_color: "${c_muted}" }
+                                - label: { id: fl_qt_dist, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "ETA", text_color: "${c_muted}" }
+                                - label: { id: fl_qt_eta, text: "-", text_color: "${c_text}" }
+                          - label: { text: "SPOOL", text_color: "${c_muted}" }
+                          - bar: { id: fl_bar_qt_spool, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                          - label: { text: "CALIBRATION", text_color: "${c_muted}" }
+                          - bar: { id: fl_bar_qt_calib, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                          - label: { text: "Q FUEL", text_color: "${c_muted}" }
+                          - bar: { id: fl_bar_qt_fuel, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                          - label: { text: "H2 FUEL", text_color: "${c_muted}" }
+                          - bar: { id: fl_bar_h2_fuel, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                    - obj:
+                        styles: panel
+                        flex_grow: 1
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "PILOT", text_color: "${c_accent}" }
+                          - label: { id: fl_pilot, text: "-", text_font: "${font_mid}", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "ROLE", text_color: "${c_muted}" }
+                                - label: { id: fl_role, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "SEAT", text_color: "${c_muted}" }
+                                - label: { id: fl_seat, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HEALTH", text_color: "${c_muted}" }
+                                - label: { id: fl_health, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "OXYGEN", text_color: "${c_muted}" }
+                                - label: { id: fl_oxygen, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "BODY TEMP", text_color: "${c_muted}" }
+                                - label: { id: fl_body_temp, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HEART", text_color: "${c_muted}" }
+                                - label: { id: fl_heart_rate, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HUNGER", text_color: "${c_muted}" }
+                                - label: { id: fl_hunger, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "THIRST", text_color: "${c_muted}" }
+                                - label: { id: fl_thirst, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "DRUGS", text_color: "${c_muted}" }
+                                - label: { id: fl_intoxication, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "GRAVITY", text_color: "${c_muted}" }
+                                - label: { id: fl_gravity, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "PRESSURE", text_color: "${c_muted}" }
+                                - label: { id: fl_pressure, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "EXT TEMP", text_color: "${c_muted}" }
+                                - label: { id: fl_ext_temp, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "RADIATION", text_color: "${c_muted}" }
+                                - label: { id: fl_ambient_radiation, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "BREATHABLE", text_color: "${c_muted}" }
+                                - label: { id: fl_breathable, text: "-", text_color: "${c_text}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "IFCS", text_color: "${c_muted}", width: 96 }
+                    - button:
+                        id: fl_tile_ifcs_core
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "CORE", align: CENTER }]
+                        on_long_press:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_core_toggle","source":"${source}/ifcs_core"}'
+                    - button:
+                        id: fl_tile_ifcs_stability
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "STAB", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_stability_toggle","source":"${source}/ifcs_stability"}'
+                    - button:
+                        id: fl_tile_ifcs_coupled
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "DECOUPLE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_vector_decoupling_toggle","source":"${source}/ifcs_coupled"}'
+                    - button:
+                        id: fl_tile_ifcs_esp
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "ESP", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_toggle_esp","source":"${source}/ifcs_esp"}'
+                    - button:
+                        id: fl_tile_ifcs_gravity_comp
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "GRAVCOMP", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_gravity_compensation_toggle","source":"${source}/ifcs_gravity_comp"}'
+                    - button:
+                        id: fl_tile_ifcs_g_safe
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "G-SAFE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_toggle_gforce_safety","source":"${source}/ifcs_g_safe"}'
+                    - button:
+                        id: fl_tile_ifcs_cruise
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "CRUISE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_throttle_swap_mode","source":"${source}/ifcs_cruise"}'
+                    - button:
+                        id: fl_tile_ifcs_speed_limiter
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "SPD LIM", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_speed_limiter_toggle","source":"${source}/ifcs_speed_limiter"}'
+                    - button:
+                        id: fl_tile_ifcs_prox_assist
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PROX", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_proximity_assist_toggle","source":"${source}/ifcs_prox_assist"}'
+                    - obj: { id: fl_tile_ifcs_prox_assist_landing, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "PROX LND", align: CENTER }] }
+                    - button:
+                        id: fl_tile_ifcs_wind_comp
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "WINDCOMP", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_wind_compensation_toggle","source":"${source}/ifcs_wind_comp"}'
+                    - button:
+                        id: fl_tile_ifcs_command_behaviour
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "SURFACES", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_ifcs_command_toggle","source":"${source}/ifcs_command_behaviour"}'
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "POWER", text_color: "${c_muted}", width: 96 }
+                    - button:
+                        id: fl_tile_pwr_all
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PWR ALL", align: CENTER }]
+                        on_long_press:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle","source":"${source}/pwr_all"}'
+                    - button:
+                        id: fl_tile_pwr_engines
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "ENG", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle_thrusters","source":"${source}/pwr_engines"}'
+                    - button:
+                        id: fl_tile_pwr_weapons
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "WPN", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle_weapons","source":"${source}/pwr_weapons"}'
+                    - button:
+                        id: fl_tile_pwr_shields
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "SHLD", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle_shields","source":"${source}/pwr_shields"}'
+                    - obj: { id: fl_tile_pwr_plants, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "PWRPLNT", align: CENTER }] }
+                    - obj: { id: fl_tile_pwr_coolers, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "COOLERS", align: CENTER }] }
+                    - obj: { id: fl_tile_pwr_life_support, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "LIFE SUP", align: CENTER }] }
+                    - obj: { id: fl_tile_pwr_gravity_gen, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "GRAVGEN", align: CENTER }] }
+                    - obj: { id: fl_tile_pwr_sensors, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "SENSORS", align: CENTER }] }
+                    - obj: { id: fl_tile_pwr_shield_emitters, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "SHLD EMT", align: CENTER }] }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "SYSTEMS", text_color: "${c_muted}", width: 96 }
+                    - button:
+                        id: fl_tile_gear
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "GEAR", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_landing_system","source":"${source}/gear"}'
+                    - button:
+                        id: fl_tile_vtol
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "VTOL", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_vtol_toggle","source":"${source}/vtol"}'
+                    - obj: { id: fl_tile_transformation, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "XFORM", align: CENTER }] }
+                    - button:
+                        id: fl_tile_lights
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LIGHTS", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_lights","source":"${source}/lights"}'
+                    - button:
+                        id: fl_tile_doors_open
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "DOORS", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_all_doors","source":"${source}/doors_open"}'
+                    - button:
+                        id: fl_tile_doors_lock
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LOCKS", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_all_doorlocks","source":"${source}/doors_lock"}'
+                    - button:
+                        id: fl_tile_light_amp
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LAMP", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_light_amplification_toggle","source":"${source}/light_amp"}'
+                    - obj: { id: fl_tile_is_landed, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "LANDED", align: CENTER }] }
+                    - obj: { id: fl_tile_master_spooled, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "SPOOLED", align: CENTER }] }
+                    - obj: { id: fl_tile_boost_engaged, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "BOOST", align: CENTER }] }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "WEAPONS", text_color: "${c_muted}", width: 96 }
+                    - button:
+                        id: fl_tile_wpn_gimbal
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "GIMBAL", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_gimbals_state_toggle","source":"${source}/wpn_gimbal"}'
+                    - button:
+                        id: fl_tile_wpn_stagger
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "STAGGER", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_staggered_fire_toggle","source":"${source}/wpn_stagger"}'
+                    - button:
+                        id: fl_tile_wpn_prec_lines
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PREC LN", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_prec_line_toggle","source":"${source}/wpn_prec_lines"}'
+                    - button:
+                        id: fl_tile_wpn_single_pip
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PIP MODE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_combination_type_toggle","source":"${source}/wpn_single_pip"}'
+                    - button:
+                        id: fl_tile_wpn_lag_pip
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LEAD/LAG", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_toggle_lead_lag","source":"${source}/wpn_lag_pip"}'
+                    - button:
+                        id: fl_tile_wpn_pip_fade
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PIP FADE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_fade_toggle","source":"${source}/wpn_pip_fade"}'
+                    - button:
+                        id: fl_tile_wpn_magnified
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "MAGNIFY", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_ui_scale_toggle","source":"${source}/wpn_magnified"}'
+                    - label: { text: "RDY", text_color: "${c_muted}" }
+                    - label: { id: fl_wpn_ready_count, text: "-", text_color: "${c_text}" }
+                    - label: { text: "/", text_color: "${c_muted}" }
+                    - label: { id: fl_wpn_total_count, text: "-", text_color: "${c_text}" }
+                    - label: { text: "DECOY", text_color: "${c_muted}" }
+                    - label: { id: fl_wpn_decoys, text: "-", text_color: "${c_text}" }
+                    - label: { text: "NOISE", text_color: "${c_muted}" }
+                    - label: { id: fl_wpn_noise, text: "-", text_color: "${c_text}" }
+                    - label: { id: fl_wpn_preset_name, text: "-", text_color: "${c_accent}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "WARNINGS", text_color: "${c_muted}", width: 96 }
+                    - obj: { id: fl_ann_pwr, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: PWR, align: CENTER }] }
+                    - obj: { id: fl_ann_wpn, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: WPN, align: CENTER }] }
+                    - obj: { id: fl_ann_thr, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: THR, align: CENTER }] }
+                    - obj: { id: fl_ann_shld, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: SHLD, align: CENTER }] }
+                    - obj: { id: fl_ann_cool, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: COOL, align: CENTER }] }
+                    - obj: { id: fl_ann_qdrv, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: QDRV, align: CENTER }] }
+                    - obj: { id: fl_ann_radr, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: RADR, align: CENTER }] }
+                    - obj: { id: fl_ann_prox, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: PROX, align: CENTER }] }
+                    - obj: { id: fl_ann_hit, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: HIT, align: CENTER }] }
+                    - obj: { id: fl_ann_misl, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: MISL, align: CENTER }] }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 2
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "FLIGHT READY", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_flightready","source":"${source}/flight_ready"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "MODE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_master_mode_cycle","source":"${source}/mode"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "QUANTUM", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_qdrive_engagement","source":"${source}/quantum"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "ATC", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_atc_request","source":"${source}/atc"}'
+                    - button:
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "DOCKING", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_docking_request","source":"${source}/docking"}'
+    - id: page_drive
+      bg_color: ${c_bg}
+      pad_all: 0
+      widgets:
+        - obj:
+            styles: page_box
+            layout: { type: flex, flex_flow: COLUMN }
+            widgets:
+              - obj:
+                  styles: bare
+                  width: 100%
+                  height: SIZE_CONTENT
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { id: dr_mfr, text: "-", text_color: "${c_muted}" }
+                    - label: { id: dr_vehicle, text: "-", text_font: "${font_mid}", text_color: "${c_text}" }
+                    - obj: { styles: bare, flex_grow: 1, height: 1 }
+                    - label: { id: dr_location, text: "-", text_color: "${c_text}" }
+                    - label: { id: dr_system, text: "-", text_color: "${c_muted}" }
+                    - label: { id: dr_law, text: "-", text_color: "${c_muted}" }
+                    - obj: { id: dr_tile_armistice, styles: tile, width: 110, height: 28, widgets: [label: { text: ARMISTICE, align: CENTER }] }
+                    - label: { text: "CS", text_color: "${c_muted}" }
+                    - label: { id: dr_cs, text: "-", text_color: "${c_text}" }
+                    - label: { id: dr_uec, text: "-", text_color: "${c_text}" }
+                    - label: { id: dr_status, text: "offline", text_color: "${c_warn}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 9
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - obj:
+                        styles: panel
+                        flex_grow: 2
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "VEHICLE", text_color: "${c_accent}" }
+                          - label: { id: dr_speed, text: "- km/h", text_font: "${font_big}", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HDG", text_color: "${c_muted}" }
+                                - label: { id: dr_heading, text: "-", text_color: "${c_text}" }
+                          - label: { text: "FUEL", text_color: "${c_muted}" }
+                          - bar: { id: dr_bar_h2_fuel, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                          - label: { text: "BOOST", text_color: "${c_muted}" }
+                          - bar: { id: dr_bar_boost_reserves, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                    - obj:
+                        styles: panel
+                        flex_grow: 2
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "SHIELDS", text_color: "${c_accent}" }
+                          - obj:
+                              styles: bare
+                              width: 100%
+                              flex_grow: 1
+                              widgets:
+                                - arc:
+                                    id: dr_arc_shields
+                                    align: CENTER
+                                    width: ${arc_size}
+                                    height: ${arc_size}
+                                    min_value: 0
+                                    max_value: 100
+                                    value: 0
+                                    adjustable: false
+                                    arc_width: 14
+                                    arc_color: 0x1B2430
+                                    indicator:
+                                      arc_width: 14
+                                      arc_color: ${c_accent}
+                                    knob:
+                                      bg_opa: TRANSP
+                                - label: { id: dr_shields, text: "-", text_font: "${font_big}", text_color: "${c_text}", align: CENTER }
+                          - obj:
+                              styles: bare
+                              width: 100%
+                              height: SIZE_CONTENT
+                              layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER, flex_align_main: SPACE_AROUND }
+                              widgets:
+                                - label: { text: "F", text_color: "${c_muted}" }
+                                - label: { id: dr_sf, text: "-", text_color: "${c_text}" }
+                                - label: { text: "B", text_color: "${c_muted}" }
+                                - label: { id: dr_sb, text: "-", text_color: "${c_text}" }
+                                - label: { text: "L", text_color: "${c_muted}" }
+                                - label: { id: dr_sl, text: "-", text_color: "${c_text}" }
+                                - label: { text: "R", text_color: "${c_muted}" }
+                                - label: { id: dr_sr, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HULL", text_color: "${c_muted}" }
+                                - label: { id: dr_hull, text: "-", text_color: "${c_text}" }
+                          - bar: { id: dr_bar_hull, width: 100%, height: 10, min_value: 0, max_value: 100, value: 0 }
+                    - obj:
+                        styles: panel
+                        flex_grow: 2
+                        height: 100%
+                        layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                        widgets:
+                          - label: { text: "PILOT", text_color: "${c_accent}" }
+                          - label: { id: dr_pilot, text: "-", text_font: "${font_mid}", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "ROLE", text_color: "${c_muted}" }
+                                - label: { id: dr_role, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "SEAT", text_color: "${c_muted}" }
+                                - label: { id: dr_seat, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HEALTH", text_color: "${c_muted}" }
+                                - label: { id: dr_health, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "OXYGEN", text_color: "${c_muted}" }
+                                - label: { id: dr_oxygen, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "BODY TEMP", text_color: "${c_muted}" }
+                                - label: { id: dr_body_temp, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HEART", text_color: "${c_muted}" }
+                                - label: { id: dr_heart_rate, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "HUNGER", text_color: "${c_muted}" }
+                                - label: { id: dr_hunger, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "THIRST", text_color: "${c_muted}" }
+                                - label: { id: dr_thirst, text: "-", text_color: "${c_text}" }
+                          - obj:
+                              styles: row
+                              widgets:
+                                - label: { text: "DRUGS", text_color: "${c_muted}" }
+                                - label: { id: dr_intoxication, text: "-", text_color: "${c_text}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "POWER", text_color: "${c_muted}", width: 96 }
+                    - button:
+                        id: dr_tile_pwr_all
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PWR ALL", align: CENTER }]
+                        on_long_press:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle","source":"${source}/pwr_all"}'
+                    - button:
+                        id: dr_tile_pwr_engines
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "ENG", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle_thrusters","source":"${source}/pwr_engines"}'
+                    - button:
+                        id: dr_tile_pwr_weapons
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "WPN", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle_weapons","source":"${source}/pwr_weapons"}'
+                    - button:
+                        id: dr_tile_pwr_shields
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "SHLD", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_power_toggle_shields","source":"${source}/pwr_shields"}'
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "SYSTEMS", text_color: "${c_muted}", width: 96 }
+                    - button:
+                        id: dr_tile_lights
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LIGHTS", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_lights","source":"${source}/lights"}'
+                    - button:
+                        id: dr_tile_doors_open
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "DOORS", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_all_doors","source":"${source}/doors_open"}'
+                    - button:
+                        id: dr_tile_doors_lock
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LOCKS", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_all_doorlocks","source":"${source}/doors_lock"}'
+                    - button:
+                        id: dr_tile_light_amp
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LAMP", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_light_amplification_toggle","source":"${source}/light_amp"}'
+                    - obj: { id: dr_tile_boost_engaged, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: "BOOST", align: CENTER }] }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "WEAPONS", text_color: "${c_muted}", width: 96 }
+                    - button:
+                        id: dr_tile_wpn_gimbal
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "GIMBAL", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_gimbals_state_toggle","source":"${source}/wpn_gimbal"}'
+                    - button:
+                        id: dr_tile_wpn_stagger
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "STAGGER", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_staggered_fire_toggle","source":"${source}/wpn_stagger"}'
+                    - button:
+                        id: dr_tile_wpn_prec_lines
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PREC LN", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_prec_line_toggle","source":"${source}/wpn_prec_lines"}'
+                    - button:
+                        id: dr_tile_wpn_single_pip
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PIP MODE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_combination_type_toggle","source":"${source}/wpn_single_pip"}'
+                    - button:
+                        id: dr_tile_wpn_lag_pip
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "LEAD/LAG", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_toggle_lead_lag","source":"${source}/wpn_lag_pip"}'
+                    - button:
+                        id: dr_tile_wpn_pip_fade
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "PIP FADE", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_pip_fade_toggle","source":"${source}/wpn_pip_fade"}'
+                    - button:
+                        id: dr_tile_wpn_magnified
+                        styles: tile
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: "MAGNIFY", align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_weapon_ui_scale_toggle","source":"${source}/wpn_magnified"}'
+                    - label: { text: "RDY", text_color: "${c_muted}" }
+                    - label: { id: dr_wpn_ready_count, text: "-", text_color: "${c_text}" }
+                    - label: { text: "/", text_color: "${c_muted}" }
+                    - label: { id: dr_wpn_total_count, text: "-", text_color: "${c_text}" }
+                    - label: { text: "DECOY", text_color: "${c_muted}" }
+                    - label: { id: dr_wpn_decoys, text: "-", text_color: "${c_text}" }
+                    - label: { text: "NOISE", text_color: "${c_muted}" }
+                    - label: { id: dr_wpn_noise, text: "-", text_color: "${c_text}" }
+                    - label: { id: dr_wpn_preset_name, text: "-", text_color: "${c_accent}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW, flex_align_cross: CENTER }
+                  widgets:
+                    - label: { text: "WARNINGS", text_color: "${c_muted}", width: 96 }
+                    - obj: { id: dr_ann_pwr, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: PWR, align: CENTER }] }
+                    - obj: { id: dr_ann_wpn, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: WPN, align: CENTER }] }
+                    - obj: { id: dr_ann_thr, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: THR, align: CENTER }] }
+                    - obj: { id: dr_ann_shld, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: SHLD, align: CENTER }] }
+                    - obj: { id: dr_ann_cool, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: COOL, align: CENTER }] }
+                    - obj: { id: dr_ann_qdrv, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: QDRV, align: CENTER }] }
+                    - obj: { id: dr_ann_radr, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: RADR, align: CENTER }] }
+                    - obj: { id: dr_ann_prox, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: PROX, align: CENTER }] }
+                    - obj: { id: dr_ann_hit, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: HIT, align: CENTER }] }
+                    - obj: { id: dr_ann_misl, styles: tile, flex_grow: 1, height: 100%, widgets: [label: { text: MISL, align: CENTER }] }

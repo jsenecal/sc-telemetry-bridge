@@ -7,10 +7,30 @@ manages the display itself (backlight, co-processor firmware) through the ESPHom
 | Device file | Board | Screen | Layout |
 |---|---|---|---|
 | `sc-cockpit-7in.yaml` | JC1060P470 | 7", 1024x600 | full, landscape |
-| `sc-cockpit-10in.yaml` | JC8012P4A1 | 10.1", 1280x800 (panel turned to landscape) | full, landscape |
+| `sc-cockpit-10in.yaml` | JC8012P4A1 | 10.1", 1280x800 (panel turned to landscape) | complete HUD, three pages |
 | `sc-cockpit-4in.yaml` | JC4880P443 | 4.3", 480x800 | compact, portrait |
 
-**Full layout:** vehicle name and bridge status; a shield arc with the four faces; hull, speed,
+**Complete HUD (10.1"):** nearly every field of the SDK catalog, on three pages chosen
+automatically from the telemetry:
+
+- **Flight** (seated in a spaceship): flight instruments, shields and hull, quantum travel and
+  fuels, pilot vitals; IFCS, power, systems and weapons tiles; warnings; FLIGHT READY, MODE,
+  QUANTUM, ATC and DOCKING buttons.
+- **Driving** (seated in a ground vehicle, grav-lev or boat): speed, heading, fuel, boost,
+  shields and hull, vitals; power, systems and weapons tiles; warnings.
+- **On foot** (walking, EVA, or anything else): large health and oxygen, all vitals, the
+  environment (gravity, pressure, temperature, radiation, breathable air), location,
+  jurisdiction, CrimeStat and wallet; HELMET, FLASHLIGHT, VISOR WIPE, MOBIGLAS and STARMAP
+  buttons.
+
+Every page has a header with the ship, location, jurisdiction, an armistice badge, CrimeStat,
+aUEC and the bridge status. Status tiles are blue when on, grey when off, amber while moving
+(gear, VTOL), and dark when not installed or without a value. Tiles for toggleable systems are
+also buttons that send the toggle action the SDK field catalog gives for that field; PWR ALL
+and IFCS CORE need a long press, so a stray touch can't turn the ship off. Vitals and
+environment values turn amber or red at the catalog's warning limits.
+
+**Full layout (7"):** vehicle name and bridge status; a shield arc with the four faces; hull, speed,
 quantum state and ETA; the ten annunciator tiles (grey off or no value, green nominal, amber
 minor, red major); six buttons: GEAR, LIGHTS, DOORS, LOCKS, MODE (shows the master mode), ATC.
 
@@ -24,7 +44,7 @@ doors locked). "-" means the game has no value (not in a seat, no vehicle).
 
 - `common/base.yaml`: network, API, OTA and MQTT, plus the colours.
 - `boards/`: hardware only (display, touch, backlight, Wi-Fi co-processor).
-- `ui/full.yaml`, `ui/compact.yaml`: the screens. Sizes are relative, so a layout fits any
+- `ui/hud.yaml`, `ui/full.yaml`, `ui/compact.yaml`: the screens. Sizes are relative, so a layout fits any
   screen of the same orientation. The device files set the fonts and the arc size.
 
 ## Setup
@@ -61,7 +81,7 @@ Pins come from Guition's demo code and the community configs of
 
 ## Changing the screens
 
-`ui/full.yaml` and `ui/compact.yaml` are plain ESPHome YAML: edit them directly. To add a value,
+`ui/hud.yaml`, `ui/full.yaml` and `ui/compact.yaml` are plain ESPHome YAML: edit them directly. To add a value,
 subscribe to its topic (`sc/state/<field_id>`, field ids in `PLAN.md` section 4 and the SDK
 catalog) and update a widget from it.
 
