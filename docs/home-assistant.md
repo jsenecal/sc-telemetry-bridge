@@ -3,6 +3,19 @@
 With `SCB_HA_DISCOVERY=true` (the default), the bridge announces every field through MQTT
 discovery. Home Assistant shows them as one device, **Star Citizen**, with no YAML needed.
 
+## Broker permissions
+
+Home Assistant's own MQTT user needs to read more than the discovery topics:
+
+- subscribe `homeassistant/#`: the discovery configs;
+- subscribe `sc/#`: the states and `sc/bridge/status`;
+- publish `sc/cmd/#`: the action buttons (only with `SCB_ENABLE_COMMANDS=true` on the bridge).
+
+If HA can read discovery but not `sc/#`, every entity appears but stays *unavailable*: the
+entities wait for `sc/bridge/status` to read `online`. Brokers such as EMQX drop a denied
+subscription silently, so HA logs nothing. After fixing the rules, reload the MQTT
+integration so HA subscribes again.
+
 ## Entities
 
 Entity ids are `sc_<field_id>`, using the field ids of the SDK's field catalog (the same ones
