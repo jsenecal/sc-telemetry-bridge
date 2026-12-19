@@ -1,0 +1,13 @@
+# Star Citizen cockpit display: Guition jc1060p470 (see README.md).
+# Build and flash: esphome run sc-cockpit-7in.yaml
+substitutions:
+  name: sc-cockpit-7in
+  friendly_name: Star Citizen 7in
+  font_small: montserrat_20
+  font_big: montserrat_36
+  arc_size: "240"
+
+packages:
+  base: !include common/base.yaml
+  board: !include boards/guition-jc1060p470.yaml
+  ui: !include ui/full.yaml

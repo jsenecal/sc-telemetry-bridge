@@ -1,0 +1,61 @@
+# Common to Guition's ESP32-P4 boards: ESP32-P4 with an ESP32-C6 Wi-Fi co-processor over SDIO,
+# MIPI-DSI screen, touch on I2C. Pins from Guition's demo code and the community configs of
+# agillis/esphome-modular-lvgl-buttons (MIT).
+esp32:
+  variant: esp32p4
+  flash_size: 16MB
+  cpu_frequency: 360MHz
+  # Production silicon (rev 3) is assumed. Early batches have rev 1.x chips (esptool prints
+  # "Chip is ESP32-P4 (revision v1.x)" when flashing): uncomment for those.
+  # engineering_sample: true
+  framework:
+    type: esp-idf
+    advanced:
+      execute_from_psram: true
+
+psram:
+  mode: hex
+  speed: 200MHz
+
+# Powers the MIPI-DSI PHY.
+esp_ldo:
+  - channel: 3
+    voltage: 2.5V
+
+esp32_hosted:
+  variant: ESP32C6
+  reset_pin: GPIO54
+  cmd_pin: GPIO19
+  clk_pin: GPIO18
+  d0_pin: GPIO14
+  d1_pin: GPIO15
+  d2_pin: GPIO16
+  d3_pin: GPIO17
+
+# Keeps the C6's esp-hosted firmware in step with ESPHome (an update entity in Home Assistant).
+http_request:
+update:
+  - platform: esp32_hosted
+    name: Wi-Fi co-processor firmware
+    type: http
+    source: https://esphome.github.io/esp-hosted-firmware/manifest/esp32c6.json
+    update_interval: 6h
+
+output:
+  - platform: ledc
+    id: backlight_pwm
+    pin: GPIO23
+    frequency: 100Hz
+
+light:
+  - platform: monochromatic
+    id: backlight
+    name: Backlight
+    output: backlight_pwm
+    restore_mode: ALWAYS_ON
+
+i2c:
+  - id: bus_a
+    sda: GPIO7
+    scl: GPIO8
+    frequency: 400kHz

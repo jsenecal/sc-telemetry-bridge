@@ -1,0 +1,27 @@
+# Guition JC1060P470: 7", 1024x600 landscape, GT911 touch.
+# Boards with "V2" after the material number (2026 batches) need `model: JC1060P470-V2`; the
+# wrong model gives a white or noisy screen.
+packages:
+  p4: !include guition-p4-common.yaml
+
+substitutions:
+  display_model: JC1060P470
+
+touchscreen:
+  - platform: gt911
+    id: touch
+    i2c_id: bus_a
+    address: 0x5D
+    reset_pin: GPIO22
+    interrupt_pin: GPIO21
+
+display:
+  - platform: mipi_dsi
+    id: screen
+    model: ${display_model}
+    reset_pin: GPIO27
+    update_interval: never
+    auto_clear_enabled: false
+
+lvgl:
+  buffer_size: 100%

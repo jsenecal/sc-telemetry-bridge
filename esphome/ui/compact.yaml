@@ -1,0 +1,188 @@
+# Compact cockpit, portrait: 4.3" (480x800). Shields, hull, quantum, gear and lights only.
+# Needs the substitutions font_small, font_big and arc_size (see the device files).
+# Every value comes from the bridge's retained topics; "-" means no value (not in a seat, no
+# vehicle). Buttons publish a command only when tapped, never in reaction to telemetry
+# (Star Citizen Developer Terms); they need SCB_ENABLE_COMMANDS=true on the bridge.
+
+text_sensor:
+  - platform: mqtt_subscribe
+    id: bridge_status
+    topic: ${base}/bridge/status
+    on_value:
+      - lvgl.label.update:
+          id: lbl_status
+          text: !lambda 'return x == "online" ? std::string("") : x;'
+
+  - platform: mqtt_subscribe
+    id: veh_name
+    topic: ${base}/state/veh_name
+    on_value:
+      - lvgl.label.update:
+          id: lbl_vehicle
+          text: !lambda 'return x == "none" ? std::string("-") : x;'
+
+  - platform: mqtt_subscribe
+    id: shields
+    topic: ${base}/state/shields
+    on_value:
+      - lvgl.arc.update:
+          id: arc_shields
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+      - lvgl.label.update:
+          id: lbl_shields
+          text: !lambda 'return x == "none" ? std::string("-") : x + "%";'
+
+  - platform: mqtt_subscribe
+    id: hull
+    topic: ${base}/state/hull
+    on_value:
+      - lvgl.bar.update:
+          id: bar_hull
+          value: !lambda 'return parse_number<float>(x).value_or(0);'
+      - lvgl.label.update:
+          id: lbl_hull
+          text: !lambda 'return "HULL " + (x == "none" ? std::string("-") : x + "%");'
+
+  - platform: mqtt_subscribe
+    id: qt_state
+    topic: ${base}/state/qt_state
+    on_value:
+      - lvgl.label.update:
+          id: lbl_qt
+          text: !lambda 'return "QT " + (x == "none" ? std::string("-") : x);'
+
+  - platform: mqtt_subscribe
+    id: qt_eta
+    topic: ${base}/state/qt_eta
+    on_value:
+      - lvgl.label.update:
+          id: lbl_eta
+          text: !lambda |-
+            auto s = parse_number<int>(x);
+            if (!s.has_value() || *s <= 0) return std::string("");
+            char buf[24];
+            snprintf(buf, sizeof(buf), "ETA %d:%02d", *s / 60, *s % 60);
+            return std::string(buf);
+
+  - platform: mqtt_subscribe
+    id: gear
+    topic: ${base}/state/gear
+    on_value:
+      - lvgl.widget.update:
+          id: btn_gear
+          state:
+            checked: !lambda 'return x == "DEPLOYED";'
+
+  - platform: mqtt_subscribe
+    id: lights
+    topic: ${base}/state/lights
+    on_value:
+      - lvgl.widget.update:
+          id: btn_lights
+          state:
+            checked: !lambda 'return x == "ON";'
+
+lvgl:
+  default_font: ${font_small}
+  style_definitions:
+    - id: panel
+      bg_color: ${c_panel}
+      bg_opa: COVER
+      border_width: 0
+      radius: 8
+      pad_all: 8
+      pad_row: 6
+      pad_column: 8
+    - id: bare
+      bg_opa: TRANSP
+      border_width: 0
+      pad_all: 0
+      pad_row: 8
+      pad_column: 8
+    - id: tile
+      bg_color: ${c_dim}
+      bg_opa: COVER
+      border_width: 0
+      radius: 6
+      pad_all: 0
+      text_color: ${c_text}
+    - id: cmd_button
+      bg_color: 0x1B2430
+      radius: 10
+      text_color: ${c_text}
+  theme:
+    button:
+      checked:
+        bg_color: ${c_accent}
+  pages:
+    - id: cockpit
+      bg_color: ${c_bg}
+      pad_all: 0
+      widgets:
+        - obj:
+            styles: bare
+            width: 100%
+            height: 100%
+            pad_all: 12
+            layout: { type: flex, flex_flow: COLUMN }
+            widgets:
+              - label: { id: lbl_vehicle, text: "-", text_color: "${c_text}" }
+              - label: { id: lbl_status, text: "offline", text_color: "${c_warn}" }
+              - obj:
+                  styles: panel
+                  width: 100%
+                  flex_grow: 3
+                  widgets:
+                    - arc:
+                        id: arc_shields
+                        align: CENTER
+                        width: ${arc_size}
+                        height: ${arc_size}
+                        min_value: 0
+                        max_value: 100
+                        value: 0
+                        adjustable: false
+                        arc_width: 14
+                        arc_color: 0x1B2430
+                        indicator:
+                          arc_width: 14
+                          arc_color: ${c_accent}
+                        knob:
+                          bg_opa: TRANSP
+                    - label: { id: lbl_shields, align: CENTER, text: "-", text_font: "${font_big}", text_color: "${c_text}" }
+              - obj:
+                  styles: panel
+                  width: 100%
+                  flex_grow: 2
+                  layout: { type: flex, flex_flow: COLUMN, flex_align_main: SPACE_EVENLY }
+                  widgets:
+                    - label: { id: lbl_hull, text: "HULL -", text_color: "${c_text}" }
+                    - bar: { id: bar_hull, width: 100%, height: 14, min_value: 0, max_value: 100, value: 0 }
+                    - label: { id: lbl_qt, text: "QT -", text_font: "${font_big}", text_color: "${c_text}" }
+                    - label: { id: lbl_eta, text: "", text_font: "${font_big}", text_color: "${c_accent}" }
+              - obj:
+                  styles: bare
+                  width: 100%
+                  flex_grow: 1
+                  layout: { type: flex, flex_flow: ROW }
+                  widgets:
+                    - button:
+                        id: btn_gear
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: GEAR, align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_toggle_landing_system","source":"${source}/gear"}'
+                    - button:
+                        id: btn_lights
+                        styles: cmd_button
+                        flex_grow: 1
+                        height: 100%
+                        widgets: [label: { text: LIGHTS, align: CENTER }]
+                        on_click:
+                          - mqtt.publish:
+                              topic: ${base}/cmd/trigger
+                              payload: '{"action":"v_lights","source":"${source}/lights"}'

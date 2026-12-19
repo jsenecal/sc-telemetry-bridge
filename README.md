@@ -73,7 +73,8 @@ everything up through MQTT discovery as one "Star Citizen" device; `docs/home-as
 lists the entities and has example automations (lamp red on shield failure, blue during quantum
 travel, ...).
 
-A touch display for the cockpit (ESP32 "Cheap Yellow Display", ESPHome) is in `esphome/`.
+Touch displays for the cockpit (Guition ESP32-P4 panels, 4.3" to 10.1", ESPHome) are in
+`esphome/`.
 
 ### Windows service
 

@@ -1,0 +1,25 @@
+# Guition JC8012P4A1: 10.1", 800x1280 portrait panel, used here in landscape (1280x800).
+# Batch 2624 or later needs `model: JC8012P4A1-V2`; the wrong model shows horizontal lines.
+packages:
+  p4: !include guition-p4-common.yaml
+
+substitutions:
+  display_model: JC8012P4A1
+  rotation: "90"
+
+touchscreen:
+  - platform: gsl3670
+    id: touch
+    model: GUITION-JC8012P4A1
+
+display:
+  - platform: mipi_dsi
+    id: screen
+    model: ${display_model}
+    reset_pin: GPIO27
+    update_interval: never
+    auto_clear_enabled: false
+
+lvgl:
+  rotation: ${rotation}
+  buffer_size: 100%

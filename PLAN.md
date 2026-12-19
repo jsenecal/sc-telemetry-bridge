@@ -5,7 +5,7 @@ MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch 
 as a home-made StarDeck.
 
 Status: Rust (switched from Python 2026-12-18). Milestones 1-9 done (bridge, MQTT, commands, HA
-discovery, Windows service, HA examples, ESPHome display), tested against the SDK mock and an
+discovery, Windows service, HA examples, ESPHome displays), tested against the SDK mock and an
 in-process broker. `dump` works against the real game; `run`, the service, the HA examples and
 the display not yet tried for real. Next: a v0.1.0 release and the first real end-to-end run.
 
@@ -186,11 +186,12 @@ Publishing rules:
    files, and restart on failure. `SCB_LOG_DIR` gives file logs to any command. Not done:
    Windows Credential Manager, since a `LocalService` service cannot read the player's stored
    credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.
-8. [x] ESPHome CYD config in `esphome/` (ESPHome pinned in `esphome/mise.toml`): LVGL page with
-   shield arc and faces, hull bar, quantum state and ETA, six annunciator tiles, and buttons for
-   gear, lights, doors and master mode that show the game's state. Written for the 2.8"
-   ILI9341 + XPT2046 board (the exact variant is still unknown, see section 7); validated and
-   compiled, not yet flashed.
+8. [x] ESPHome displays in `esphome/` for Guition's ESP32-P4 panels (ESPHome pinned in
+   `esphome/mise.toml`): a full landscape cockpit for the 7" JC1060P470 and 10.1" JC8012P4A1
+   (shields and faces, hull, speed, quantum, ten annunciators, six command buttons that show the
+   game's state) and a compact one for the 4.3" JC4880P443 (shields, hull, quantum, gear and
+   lights). Shared base, per-board hardware files, relative layouts. Validated and compiled
+   for all three, not yet flashed.
 9. [x] `docs/home-assistant.md`: entities (predictable `sc_<field_id>` ids through
    `default_entity_id`), the no-automated-actions rule, example automations (shields, quantum,
    missile, vitals, game session) and a dashboard card. [ ] Try them in Home Assistant.
@@ -236,8 +237,8 @@ These are hard requirements, not suggestions:
   "confirm" actions must need a deliberate hold, like StarDeck's 1.5 s.
 - ~~Testing without the game?~~ Decided: `sc-telemetry-mock` from the SDK, used directly in
   cargo tests. Capture files from real sessions can be replayed with it.
-- Which CYD variant exactly? `esphome/sc-cyd.yaml` assumes the common 2.8" ILI9341 + XPT2046
-  (ESP32-2432S028R); `esphome/README.md` lists what to change for others.
+- ~~Which display?~~ Decided 2026-12-19: Guition ESP32-P4 panels (ESP32-C6 Wi-Fi): JC1060P470
+  (7"), JC8012P4A1 (10.1") and JC4880P443 (4.3", reduced screen). The CYD config was dropped.
 - ~~Protos: commit or fetch?~~ Decided: git submodule `vendor/starcitizen-sdk` at a pinned tag.
   The SDK crates are path dependencies on it, so the submodule pin is the only SDK version.
 - ~~Language?~~ Decided 2026-12-18: Rust, see section 2.

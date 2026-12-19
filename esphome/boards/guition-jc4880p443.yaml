@@ -1,0 +1,15 @@
+# Guition JC4880P443: 4.3", 480x800 portrait, GT911 touch.
+packages:
+  p4: !include guition-p4-common.yaml
+
+touchscreen:
+  - platform: gt911
+    id: touch
+    i2c_id: bus_a
+
+display:
+  - platform: mipi_dsi
+    id: screen
+    model: JC4880P443
+    update_interval: never
+    auto_clear_enabled: false
