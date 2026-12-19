@@ -30,6 +30,11 @@ pub fn status_topic(base: &str) -> String {
     format!("{base}/bridge/status")
 }
 
+/// Largest MQTT packet the bridge sends or accepts. rumqttc defaults to 10 KiB, which the
+/// retained action list (about 15 KB for the game's 191 actions) already exceeds. EMQX and
+/// Mosquitto accept 1 MiB by default.
+pub const MAX_PACKET_SIZE: usize = 1024 * 1024;
+
 /// Builds the client options. The last will marks the bridge `offline` (retained) if it vanishes.
 #[must_use]
 pub fn options(settings: &MqttSettings) -> MqttOptions {
@@ -37,6 +42,7 @@ pub fn options(settings: &MqttSettings) -> MqttOptions {
     options
         .set_keep_alive(Duration::from_secs(30))
         .set_clean_session(true)
+        .set_max_packet_size(MAX_PACKET_SIZE, MAX_PACKET_SIZE)
         .set_last_will(LastWill::new(
             status_topic(&settings.base),
             BridgeStatus::Offline.as_str(),

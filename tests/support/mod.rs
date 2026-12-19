@@ -74,11 +74,12 @@ pub struct Observer {
 impl Observer {
     /// Connects to `broker` and subscribes to `filter`.
     pub async fn connect(broker: SocketAddr, filter: &str) -> Self {
-        let options = MqttOptions::new(
+        let mut options = MqttOptions::new(
             format!("observer-{}", free_port()),
             broker.ip().to_string(),
             broker.port(),
         );
+        options.set_max_packet_size(1 << 20, 1 << 20);
         let (client, mut eventloop) = AsyncClient::new(options, 256);
         client.subscribe(filter, QoS::AtLeastOnce).await.unwrap();
         let (tx, rx) = mpsc::unbounded_channel();

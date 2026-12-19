@@ -199,6 +199,35 @@ async fn game_offline_while_broker_is_up() {
     bridge.await.unwrap().unwrap();
 }
 
+/// The real game lists about 190 actions: the retained list is well over rumqttc's default
+/// 10 KiB packet limit, which once dropped the connection in a loop.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_action_list_is_published() {
+    let broker = start_broker();
+    let names: Vec<String> = (0..250)
+        .map(|i| format!("v_some_long_action_name_{i:03}"))
+        .collect();
+    let mock = MockServer::builder()
+        .frames(sample_frames(10_000))
+        .interval(Duration::from_millis(20))
+        .actions(names.iter().map(|n| (n.as_str(), "spaceship_movement")))
+        .passphrase(PASSPHRASE)
+        .start()
+        .await;
+    let mut observer = Observer::connect(broker, "sc/#").await;
+    let (stop, handle) = spawn_bridge(broker, mock.addr().to_string(), false);
+    observer
+        .wait_until(TIMEOUT, "long action list", |last| {
+            last.get("sc/actions").is_some_and(|a| a.len() > 10 * 1024)
+        })
+        .await;
+    let actions: serde_json::Value =
+        serde_json::from_str(observer.get("sc/actions").unwrap()).unwrap();
+    assert_eq!(actions.as_array().map(Vec::len), Some(250));
+    stop.send(()).unwrap();
+    handle.await.unwrap().unwrap();
+}
+
 /// Starts a bridge with commands on or off; returns the stop sender and the join handle.
 fn spawn_bridge(
     broker: std::net::SocketAddr,
