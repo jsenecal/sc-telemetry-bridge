@@ -4,10 +4,10 @@ Bridge between the Star Citizen Game Telemetry API (Alpha 5.0, `sc.game.telemetr
 MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch displays can act
 as a home-made StarDeck.
 
-Status: Rust (switched from Python 2026-12-18). Milestones 1-7 done (bridge, MQTT, commands, HA
-discovery, Windows service), tested against the SDK mock and an in-process broker. `dump`
+Status: Rust (switched from Python 2026-12-18). Milestones 1-7 and 9 done (bridge, MQTT, commands,
+HA discovery, Windows service, HA examples), tested against the SDK mock and an in-process broker. `dump`
 works against the real game; `run` and the service not yet tried against the real game or the
-cluster broker. Next: milestones 9 (HA examples) and 8 (ESPHome CYD).
+cluster broker. Next: milestone 8 (ESPHome CYD).
 
 ## 1. What the game exposes
 
@@ -188,8 +188,9 @@ Publishing rules:
    credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.
 8. ESPHome CYD config in `esphome/`: LVGL page with shield gauge (per face), hull bar, quantum
    state + ETA, annunciator tiles, buttons for gear, lights, doors, master mode.
-9. Example HA automations in `docs/` (lamp red on shield MAJOR, blue pulse while quantum
-   TRAVELING, etc.).
+9. [x] `docs/home-assistant.md`: entities (predictable `sc_<field_id>` ids through
+   `default_entity_id`), the no-automated-actions rule, example automations (shields, quantum,
+   missile, vitals, game session) and a dashboard card. [ ] Try them in Home Assistant.
 
 ## 6. Rules we must follow (Star Citizen Developer Terms, SDK `LICENSE`)
 

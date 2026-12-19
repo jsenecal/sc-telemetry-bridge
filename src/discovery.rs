@@ -64,6 +64,15 @@ fn topic(prefix: &str, component: &str, object: &str) -> String {
     format!("{prefix}/{component}/{NODE}/{object}/config")
 }
 
+/// A config for `component`/`object`, with a predictable entity id: `sensor.sc_shields`.
+fn message(prefix: &str, component: &str, object: &str, mut config: Value) -> DiscoveryMessage {
+    config["default_entity_id"] = json!(format!("{component}.sc_{object}"));
+    DiscoveryMessage {
+        topic: topic(prefix, component, object),
+        payload: Some(config.to_string()),
+    }
+}
+
 fn base_config(base: &str, object: &str, name: &str, state_topic: &str) -> Value {
     json!({
         "name": name,
@@ -174,10 +183,7 @@ fn extra_configs(base: &str, prefix: &str) -> Vec<DiscoveryMessage> {
         ("sensor", "bridge_status", status),
     ]
     .into_iter()
-    .map(|(component, object, config)| DiscoveryMessage {
-        topic: topic(prefix, component, object),
-        payload: Some(config.to_string()),
-    })
+    .map(|(component, object, config)| message(prefix, component, object, config))
     .collect()
 }
 
@@ -188,15 +194,28 @@ pub fn messages(base: &str, prefix: &str, fields: &[&'static FieldDef]) -> Vec<D
     let mut out = Vec::new();
     for def in FIELDS {
         let selected = fields.iter().any(|f| f.id == def.id);
-        out.push(DiscoveryMessage {
-            topic: topic(prefix, component(def), def.id),
-            payload: selected.then(|| field_config(base, def).to_string()),
-        });
-        if alerts::has_limits(def) {
+        let alert = format!("{}_alert", def.id);
+        if selected {
+            out.push(message(
+                prefix,
+                component(def),
+                def.id,
+                field_config(base, def),
+            ));
+            if alerts::has_limits(def) {
+                out.push(message(prefix, "sensor", &alert, alert_config(base, def)));
+            }
+        } else {
             out.push(DiscoveryMessage {
-                topic: topic(prefix, "sensor", &format!("{}_alert", def.id)),
-                payload: selected.then(|| alert_config(base, def).to_string()),
+                topic: topic(prefix, component(def), def.id),
+                payload: None,
             });
+            if alerts::has_limits(def) {
+                out.push(DiscoveryMessage {
+                    topic: topic(prefix, "sensor", &alert),
+                    payload: None,
+                });
+            }
         }
     }
     out.extend(extra_configs(base, prefix));
@@ -229,6 +248,7 @@ mod tests {
         assert_eq!(shields["availability_topic"], "sc/bridge/status");
         assert_eq!(shields["payload_available"], "online");
         assert_eq!(shields["device"]["identifiers"][0], "sc_bridge");
+        assert_eq!(shields["default_entity_id"], "sensor.sc_shields");
     }
 
     #[test]
@@ -239,6 +259,7 @@ mod tests {
             "homeassistant/binary_sensor/sc_bridge/lights/config",
         );
         assert_eq!(lights["payload_on"], "ON");
+        assert_eq!(lights["default_entity_id"], "binary_sensor.sc_lights");
         let gear = config_for(&messages, "homeassistant/sensor/sc_bridge/gear/config");
         assert_eq!(gear["device_class"], "enum");
         let options: Vec<&str> = gear["options"]
@@ -262,6 +283,7 @@ mod tests {
         );
         assert_eq!(alert["state_topic"], "sc/alert/oxygen");
         assert_eq!(alert["options"][3], "critical");
+        assert_eq!(alert["default_entity_id"], "sensor.sc_oxygen_alert");
         let status = config_for(
             &messages,
             "homeassistant/sensor/sc_bridge/bridge_status/config",

@@ -69,7 +69,9 @@ to daily files. A `.env` next to the executable is read too.
 MQTT topics: `sc/state/<field_id>` for each field of the SDK's field catalog (shields, gear,
 qt_eta, oxygen, ...), `sc/alert/<field_id>` for fields with warning limits, `sc/bridge/status`,
 `sc/actions`, `sc/events`. The full contract is in `PLAN.md` section 4. Home Assistant picks
-everything up through MQTT discovery as one "Star Citizen" device.
+everything up through MQTT discovery as one "Star Citizen" device; `docs/home-assistant.md`
+lists the entities and has example automations (lamp red on shield failure, blue during quantum
+travel, ...).
 
 ### Windows service
 
