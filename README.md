@@ -17,8 +17,22 @@ are path dependencies on it.
 git clone --recurse-submodules --shallow-submodules <repo>
 mise install        # Rust toolchain + protoc, pinned in mise.toml
 cargo test
-cargo build --release
 ```
+
+Release binaries are single static files (no runtime to install):
+
+```
+cargo build --release --target x86_64-unknown-linux-musl                # Linux
+XWIN_ACCEPT_LICENSE=1 cargo xwin build --release --target x86_64-pc-windows-msvc   # Windows .exe
+```
+
+`cargo xwin` cross-compiles the Windows build from Linux. It downloads Microsoft's Windows SDK and
+CRT, and `XWIN_ACCEPT_LICENSE=1` accepts Microsoft's licence for them.
+
+CI (`.github/workflows/ci.yml`) runs fmt, clippy and tests, then builds both binaries and uploads
+them as workflow artifacts (`sc-bridge-<sha>-linux-x86_64.tar.gz`,
+`sc-bridge-<sha>-windows-x86_64.zip`). Pushing a `v*` tag also publishes them, with
+`SHA256SUMS`, as a GitHub release.
 
 In an existing clone: `git submodule update --init --depth 1`.
 

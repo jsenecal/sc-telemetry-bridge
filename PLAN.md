@@ -105,7 +105,8 @@ Decisions:
 - `clap` for the CLI and config (flags with `SCB_*` env fallbacks), `dotenvy` for `.env`
 - `tracing` + `tracing-subscriber` for logs
 - CLI: `sc-bridge run`, `sc-bridge actions`, `sc-bridge trigger <name>`, `sc-bridge dump`
-- Windows build: GitHub Actions Windows runner, or `cargo-xwin` from Linux
+- Release builds: static `x86_64-pc-windows-msvc` via `cargo-xwin` and static
+  `x86_64-unknown-linux-musl`, both cross-built on Linux (locally and in GitHub Actions)
 
 ## 4. MQTT contract (draft, adjust freely)
 
@@ -160,7 +161,8 @@ Publishing rules:
 5. Commands: subscribe `sc/cmd/trigger`, validate against the cached action list, call
    `TriggerGameAction`, publish result. Local per-action 200 ms debounce to avoid RATE_LIMITED.
 6. HA discovery.
-7. Windows deployment: build the `.exe` (CI Windows runner or `cargo-xwin`), run at logon
+7. Windows deployment: CI already builds the static `.exe` (cargo-xwin) and a static Linux
+   binary (musl), uploads them as artifacts and publishes them on `v*` tags. Remaining: run at logon
    (Task Scheduler) or as a service (WinSW / NSSM, or the `windows-service` crate), logs to a
    file, passphrase from env or Windows Credential Manager (`keyring` crate).
 8. ESPHome CYD config in `esphome/`: LVGL page with shield gauge (per face), hull bar, quantum

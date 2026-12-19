@@ -1,0 +1,8 @@
+# Release binaries are distributed as single files: link the C runtime statically so they run
+# without the Visual C++ redistributable (Windows) or a matching glibc (Linux, musl target).
+[target.x86_64-pc-windows-msvc]
+# /ignore:4099: Microsoft's static CRT ships without its .pdb files; harmless.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/ignore:4099"]
+
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "target-feature=+crt-static"]
