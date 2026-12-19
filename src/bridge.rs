@@ -19,6 +19,7 @@ use serde::Serialize;
 use crate::{
     Error,
     commands::{CommandResult, Debouncer, validate},
+    discovery,
     game::{Game, log_status},
     mqtt::{self, MqttEvent, MqttSettings},
     state::{Tracker, Update},
@@ -37,6 +38,8 @@ pub struct BridgeOptions {
     pub min_interval: Duration,
     /// Accept player commands on `<base>/cmd/trigger`.
     pub commands: bool,
+    /// Home Assistant discovery prefix, or `None` to skip discovery.
+    pub discovery_prefix: Option<String>,
 }
 
 /// One entry of the retained `<base>/actions` list.
@@ -133,6 +136,19 @@ impl Bridge {
             if self.dropped.is_power_of_two() {
                 tracing::warn!(%error, dropped = self.dropped, "MQTT publish queue full, dropping");
             }
+        }
+    }
+
+    fn publish_discovery(&mut self, prefix: &str, fields: &[&'static FieldDef]) {
+        let messages = discovery::messages(&self.base, prefix, fields);
+        tracing::info!(
+            prefix,
+            configs = messages.len(),
+            "publishing Home Assistant discovery"
+        );
+        for message in messages {
+            let payload = message.payload.map(String::into_bytes).unwrap_or_default();
+            self.publish(message.topic, payload, QoS::AtLeastOnce, true);
         }
     }
 
@@ -251,6 +267,10 @@ pub async fn run(
             Some(event) = events.recv() => match event {
                 MqttEvent::Connected => {
                     bridge.connected = true;
+                    if let Some(prefix) = options.discovery_prefix.as_deref() {
+                        bridge.publish_discovery(prefix, &options.fields);
+                        let _ = bridge.client.try_subscribe(format!("{prefix}/status"), QoS::AtLeastOnce);
+                    }
                     let status = BridgeStatus::from(&*game.rx.status.borrow());
                     bridge.publish_status(status, true);
                     let actions = game.rx.actions.borrow().clone();
@@ -266,6 +286,15 @@ pub async fn run(
                 MqttEvent::Message { topic, payload, retain } => {
                     if options.commands && topic == bridge.command_topic() {
                         bridge.handle_command(game, &payload, retain);
+                    } else if let Some(prefix) = options.discovery_prefix.as_deref() {
+                        // Home Assistant's birth message: it (re)started, so resend everything.
+                        if topic == format!("{prefix}/status") && payload == b"online" && !retain {
+                            bridge.publish_discovery(prefix, &options.fields);
+                            let status = BridgeStatus::from(&*game.rx.status.borrow());
+                            bridge.publish_status(status, true);
+                            let snapshot = bridge.tracker.snapshot();
+                            bridge.publish_updates(snapshot);
+                        }
                     }
                 }
             },

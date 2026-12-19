@@ -17,6 +17,7 @@ use tokio::sync::oneshot;
 
 const PASSPHRASE: &str = "test-passphrase";
 const TIMEOUT: Duration = Duration::from_secs(10);
+const SHIELDS: &str = "homeassistant/sensor/sc_bridge/shields/config";
 
 fn settings(broker: std::net::SocketAddr) -> MqttSettings {
     MqttSettings {
@@ -47,6 +48,7 @@ fn options() -> BridgeOptions {
         fields: select(&[], &[]),
         min_interval: Duration::from_millis(50),
         commands: false,
+        discovery_prefix: Some("homeassistant".into()),
     }
 }
 
@@ -343,6 +345,47 @@ async fn retained_commands_never_fire_on_subscribe() {
     assert_eq!(mock.counters().trigger_calls, Vec::<String>::new());
 
     send(&observer, "", true).await; // clear it
+    stop.send(()).unwrap();
+    bridge.await.unwrap().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn home_assistant_discovery_and_birth_republish() {
+    let broker = start_broker();
+    let mock = mock_game().await;
+    let mut observer = Observer::connect(broker, "homeassistant/#").await;
+    let (stop, bridge) = spawn_bridge(broker, mock.addr().to_string(), false);
+
+    observer
+        .wait_until(TIMEOUT, "shields discovery config", |last| {
+            last.contains_key(SHIELDS)
+        })
+        .await;
+    let config: serde_json::Value = serde_json::from_str(observer.get(SHIELDS).unwrap()).unwrap();
+    assert_eq!(config["state_topic"], "sc/state/shields");
+    assert_eq!(config["availability_topic"], "sc/bridge/status");
+    observer
+        .wait_until(TIMEOUT, "bridge status config", |last| {
+            last.contains_key("homeassistant/sensor/sc_bridge/bridge_status/config")
+        })
+        .await;
+    // Give the bridge a moment to subscribe to the birth topic.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    // Home Assistant restarts and announces itself: the bridge sends the configs again.
+    observer
+        .client
+        .publish(
+            "homeassistant/status",
+            rumqttc::QoS::AtLeastOnce,
+            false,
+            "online",
+        )
+        .await
+        .unwrap();
+    let again = observer.next_message(SHIELDS, TIMEOUT).await;
+    assert!(again.is_some(), "discovery republished after HA birth");
+
     stop.send(()).unwrap();
     bridge.await.unwrap().unwrap();
 }

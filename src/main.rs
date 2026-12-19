@@ -116,6 +116,7 @@ async fn run(cli: Cli) -> Result<(), Error> {
                 fields,
                 min_interval: Duration::from_millis(publish.publish_interval_ms),
                 commands: publish.enable_commands,
+                discovery_prefix: publish.ha_discovery.then_some(publish.ha_discovery_prefix),
             };
             let shutdown = async {
                 let _ = tokio::signal::ctrl_c().await;

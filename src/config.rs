@@ -68,6 +68,18 @@ pub struct PublishArgs {
         action = clap::ArgAction::Set
     )]
     pub enable_commands: bool,
+    /// Publish Home Assistant MQTT discovery configs.
+    #[arg(
+        long,
+        env = "SCB_HA_DISCOVERY",
+        default_value_t = true,
+        value_parser = clap::builder::BoolishValueParser::new(),
+        action = clap::ArgAction::Set
+    )]
+    pub ha_discovery: bool,
+    /// Home Assistant discovery prefix.
+    #[arg(long, env = "SCB_HA_DISCOVERY_PREFIX", default_value = "homeassistant", value_parser = parse_base_topic)]
+    pub ha_discovery_prefix: String,
 }
 
 /// Checks a base topic: non-empty, no wildcards, no leading or trailing `/`.
