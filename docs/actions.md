@@ -13,11 +13,11 @@ The game is the authority: at run time the bridge only sends actions that the ga
 `ListTriggerableActions` returns. Check this list against the game with
 `sc-bridge actions --format markdown -o actions.md` after each game update.
 
-**Live check (2026-12-19, game `sc-5.0.4`, main menu before login):** the game listed 191
-actions. All 191 match this snapshot exactly (name, category, holdable). The two push-to-talk
-actions, `foip_pushtotalk` and `foip_pushtotalk_proximity`, were not listed, possibly because
-the game only offers them in the universe. They are marked † below until a check in the
-universe settles it.
+**Live check (2026-12-19, game `sc-5.0.4`):** the game listed the same 191 actions at the main
+menu and in the universe, matching this snapshot exactly (name, category, holdable). The two
+push-to-talk actions, `foip_pushtotalk` and `foip_pushtotalk_proximity`, were in neither list:
+the game does not offer them through the API, so the bridge cannot send them. They are kept
+below, marked *not offered*, in case a later game version adds them.
 
 - **Holdable**: accepts `hold_ms` (up to 10 s).
 - **Confirm**: StarDeck treats these as destructive and only fires them after a 1.5 s hold.
@@ -93,8 +93,8 @@ universe settles it.
 | Action | Label | Holdable | Confirm | Mirrors field |
 |---|---|---|---|---|
 | `foip_cyclechannel` | CHANNEL |  |  |  |
-| `foip_pushtotalk` † | PTT | yes |  |  |
-| `foip_pushtotalk_proximity` † | PTT PROX | yes |  |  |
+| `foip_pushtotalk` (*not offered*) | PTT | yes |  |  |
+| `foip_pushtotalk_proximity` (*not offered*) | PTT PROX | yes |  |  |
 | `foip_viewownplayer` | SELF CAM | yes |  |  |
 | `headtrack_enabled` | HEADTRK |  |  |  |
 | `headtrack_recenter_device` | HT RECTR |  |  |  |
