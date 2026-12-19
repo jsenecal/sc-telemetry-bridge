@@ -216,9 +216,9 @@ These are hard requirements, not suggestions:
 - ~~Full stream or derived states for HA?~~ Decided 2026-12-19: the field catalog minus force
   feedback and game debug, plus alert levels derived from the catalog limits. Configurable.
 - ~~Topic layout?~~ Decided 2026-12-19: flat by catalog field id, `sc/state/<field_id>`.
-- MQTT over TLS: EMQX accepts plain 1883 with username/password; 8883 only serves EMQX's
-  bundled demo certificate. TLS needs a real certificate on EMQX first, and rustls + ring in the
-  bridge (clang for the Windows cross-build).
+- ~~MQTT over TLS?~~ Decided 2026-12-19: plain 1883 for now (EMQX accepts it with
+  username/password; 8883 only serves EMQX's bundled demo certificate). Tracked as a feature
+  request: https://github.com/jsenecal/sc-telemetry-bridge/issues/4
 - ~~Exact action names?~~ Done: `docs/actions.md` lists the 193 actions from the snapshot in
   CIG's StarDeck plugin (`cig-oss/sc-stardeck-plugin`, matching SDK `sc-5.0.4`), with
   categories, holdable, StarDeck labels, the destructive "confirm" flag (eject, emergency exit,
