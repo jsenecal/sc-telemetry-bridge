@@ -18,6 +18,7 @@ use serde::Serialize;
 
 use crate::{
     Error,
+    commands::{CommandResult, Debouncer, validate},
     game::{Game, log_status},
     mqtt::{self, MqttEvent, MqttSettings},
     state::{Tracker, Update},
@@ -34,6 +35,8 @@ pub struct BridgeOptions {
     pub fields: Vec<&'static FieldDef>,
     /// Minimum time between two publishes of one topic.
     pub min_interval: Duration,
+    /// Accept player commands on `<base>/cmd/trigger`.
+    pub commands: bool,
 }
 
 /// One entry of the retained `<base>/actions` list.
@@ -58,9 +61,68 @@ struct Bridge {
     connected: bool,
     status: Option<BridgeStatus>,
     dropped: u64,
+    debouncer: Debouncer,
+}
+
+fn publish_result(client: &AsyncClient, base: &str, result: &CommandResult) {
+    let level_ok = result.status == "OK";
+    if level_ok {
+        tracing::info!(action = ?result.action, source = ?result.source, "command: {}", result.message);
+    } else {
+        tracing::warn!(action = ?result.action, source = ?result.source, status = result.status, "command: {}", result.message);
+    }
+    if let Ok(json) = serde_json::to_vec(result) {
+        let _ = client.try_publish(format!("{base}/cmd/result"), QoS::AtLeastOnce, false, json);
+    }
 }
 
 impl Bridge {
+    fn command_topic(&self) -> String {
+        format!("{}/cmd/trigger", self.base)
+    }
+
+    /// Checks a command and, if it passes, triggers it in a separate task so a slow game answer
+    /// (up to 5 s) never stalls telemetry.
+    fn handle_command(&mut self, game: &Game, payload: &[u8], retain: bool) {
+        let actions = game.rx.actions.borrow().clone();
+        let command = match validate(payload, retain, actions.as_deref()) {
+            Ok(command) => command,
+            Err(result) => return publish_result(&self.client, &self.base, &result),
+        };
+        if !self.debouncer.allow(&command.action, Instant::now()) {
+            let result = CommandResult::with_status(
+                Some(&command),
+                "RATE_LIMITED",
+                "the same action was sent less than 200 ms ago",
+            );
+            return publish_result(&self.client, &self.base, &result);
+        }
+        let Some(link) = game.rx.channel.borrow().clone() else {
+            let result =
+                CommandResult::with_status(Some(&command), "GAME_OFFLINE", "no game session");
+            return publish_result(&self.client, &self.base, &result);
+        };
+        tracing::info!(action = command.action, source = command.source, hold_ms = ?command.hold_ms, "triggering game action");
+        let client = self.client.clone();
+        let base = self.base.clone();
+        tokio::spawn(async move {
+            let hold = command.hold_ms.filter(|ms| *ms > 0);
+            let result = match sc_telemetry_client::trigger_game_action(
+                &link,
+                &command.action,
+                hold,
+            )
+            .await
+            {
+                Ok(status) => CommandResult::from_game(&command, status),
+                Err(error) => {
+                    CommandResult::with_status(Some(&command), "ERROR", error.to_string())
+                }
+            };
+            publish_result(&client, &base, &result);
+        });
+    }
+
     fn publish(&mut self, topic: String, payload: impl Into<Vec<u8>>, qos: QoS, retain: bool) {
         if !self.connected {
             // Nothing queues while offline: the reconnect republishes the full state.
@@ -167,11 +229,15 @@ pub async fn run(
     let mut bridge = Bridge {
         base: settings.base.clone(),
         client,
-        tracker: Tracker::new(options.fields, options.min_interval),
+        tracker: Tracker::new(options.fields.clone(), options.min_interval),
         connected: false,
         status: None,
         dropped: 0,
+        debouncer: Debouncer::default(),
     };
+    if options.commands {
+        tracing::info!(topic = bridge.command_topic(), "player commands enabled");
+    }
     let addr = game.addr().to_owned();
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -191,9 +257,17 @@ pub async fn run(
                     bridge.publish_actions(actions.as_deref());
                     let snapshot = bridge.tracker.snapshot();
                     bridge.publish_updates(snapshot);
+                    if options.commands {
+                        // clean_session: subscriptions do not survive a reconnect.
+                        let _ = bridge.client.try_subscribe(bridge.command_topic(), QoS::AtLeastOnce);
+                    }
                 }
                 MqttEvent::Disconnected(_) => bridge.connected = false,
-                MqttEvent::Message { .. } => {}
+                MqttEvent::Message { topic, payload, retain } => {
+                    if options.commands && topic == bridge.command_topic() {
+                        bridge.handle_command(game, &payload, retain);
+                    }
+                }
             },
 
             changed = game.rx.status.changed() => {

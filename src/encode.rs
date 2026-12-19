@@ -1,6 +1,6 @@
 //! Turns a catalog field's value into an MQTT payload.
 //!
-//! The rules mirror the formatter of `sc-field-catalog` (and so the Telemetry Viewer and `StarDeck`),
+//! The rules mirror the formatter of `sc-field-catalog` (and so the Telemetry Viewer and StarDeck),
 //! but produce machine-readable payloads instead of display text:
 //!
 //! - numbers are in the unit shown (after `transform`), rounded to the field's `precision`, with

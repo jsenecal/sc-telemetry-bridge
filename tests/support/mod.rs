@@ -126,6 +126,25 @@ impl Observer {
         }
     }
 
+    /// Records messages until one arrives on `topic`; returns its payload and retain flag, or
+    /// `None` after `timeout`.
+    pub async fn next_message(&mut self, topic: &str, timeout: Duration) -> Option<(String, bool)> {
+        let deadline = tokio::time::Instant::now() + timeout;
+        loop {
+            match tokio::time::timeout_at(deadline, self.rx.recv()).await {
+                Ok(Some((t, payload, retain))) => {
+                    self.log.push((t.clone(), payload.clone(), retain));
+                    self.last.insert(t.clone(), payload.clone());
+                    if t == topic {
+                        return Some((payload, retain));
+                    }
+                }
+                Ok(None) => panic!("observer stopped while waiting for {topic}"),
+                Err(tokio::time::error::Elapsed { .. }) => return None,
+            }
+        }
+    }
+
     /// The last payload of `topic`.
     pub fn get(&self, topic: &str) -> Option<&str> {
         self.last.get(topic).map(String::as_str)

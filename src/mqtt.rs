@@ -60,6 +60,8 @@ pub enum MqttEvent {
         topic: String,
         /// Its payload.
         payload: Vec<u8>,
+        /// Whether the broker delivered it as a retained message.
+        retain: bool,
     },
     /// The connection failed or dropped; the task retries after a backoff.
     Disconnected(String),
@@ -95,6 +97,7 @@ async fn drive(mut eventloop: EventLoop, tx: mpsc::Sender<MqttEvent>, addr: Stri
             Ok(Event::Incoming(Packet::Publish(publish))) => MqttEvent::Message {
                 topic: publish.topic,
                 payload: publish.payload.to_vec(),
+                retain: publish.retain,
             },
             Ok(Event::Outgoing(rumqttc::Outgoing::Disconnect)) => {
                 // Let rumqttc flush the disconnect, then stop.

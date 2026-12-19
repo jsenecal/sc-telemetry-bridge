@@ -58,6 +58,16 @@ pub struct PublishArgs {
     /// Comma-separated field ids not to publish (`id` or `prefix*`).
     #[arg(long, env = "SCB_FIELDS_EXCLUDE", default_value = "")]
     pub fields_exclude: String,
+    /// Accept player commands on `<base>/cmd/trigger` (also needs trigger actions enabled in
+    /// the game).
+    #[arg(
+        long,
+        env = "SCB_ENABLE_COMMANDS",
+        default_value_t = false,
+        value_parser = clap::builder::BoolishValueParser::new(),
+        action = clap::ArgAction::Set
+    )]
+    pub enable_commands: bool,
 }
 
 /// Checks a base topic: non-empty, no wildcards, no leading or trailing `/`.

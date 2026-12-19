@@ -46,6 +46,7 @@ fn options() -> BridgeOptions {
     BridgeOptions {
         fields: select(&[], &[]),
         min_interval: Duration::from_millis(50),
+        commands: false,
     }
 }
 
@@ -193,5 +194,155 @@ async fn game_offline_while_broker_is_up() {
         })
         .await;
     stop_tx.send(()).unwrap();
+    bridge.await.unwrap().unwrap();
+}
+
+/// Starts a bridge with commands on or off; returns the stop sender and the join handle.
+fn spawn_bridge(
+    broker: std::net::SocketAddr,
+    game_addr: String,
+    commands: bool,
+) -> (
+    oneshot::Sender<()>,
+    tokio::task::JoinHandle<Result<(), sc_telemetry_bridge::Error>>,
+) {
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let settings = settings(broker);
+    let handle = tokio::spawn(async move {
+        let mut game = Game::connect(&game_addr, Passphrase::parse(PASSPHRASE).unwrap());
+        let options = BridgeOptions {
+            commands,
+            ..options()
+        };
+        bridge::run(&mut game, &settings, options, async {
+            let _ = stop_rx.await;
+        })
+        .await
+    });
+    (stop_tx, handle)
+}
+
+async fn send(observer: &Observer, payload: &str, retain: bool) {
+    observer
+        .client
+        .publish("sc/cmd/trigger", rumqttc::QoS::AtLeastOnce, retain, payload)
+        .await
+        .unwrap();
+}
+
+async fn wait_ready(observer: &mut Observer) {
+    observer
+        .wait_until(TIMEOUT, "online and actions", |last| {
+            last.get("sc/bridge/status").map(String::as_str) == Some("online")
+                && last
+                    .get("sc/actions")
+                    .is_some_and(|a| a.contains("v_lights"))
+        })
+        .await;
+    // Give the bridge a moment to subscribe to the command topic after connecting.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+}
+
+async fn next_result(observer: &mut Observer) -> Option<serde_json::Value> {
+    let (payload, retained) = observer
+        .next_message("sc/cmd/result", Duration::from_secs(3))
+        .await?;
+    assert!(!retained, "results are not retained");
+    Some(serde_json::from_str(&payload).unwrap())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn commands_reach_the_game_and_report_results() {
+    let broker = start_broker();
+    let mock = mock_game().await;
+    let mut observer = Observer::connect(broker, "sc/#").await;
+    let (stop, bridge) = spawn_bridge(broker, mock.addr().to_string(), true);
+    wait_ready(&mut observer).await;
+
+    send(
+        &observer,
+        r#"{"action":"v_lights","source":"test/lights"}"#,
+        false,
+    )
+    .await;
+    let result = next_result(&mut observer).await.expect("a result");
+    assert_eq!(result["status"], "OK", "{result}");
+    assert_eq!(result["action"], "v_lights");
+    assert_eq!(result["source"], "test/lights");
+    let calls = mock.wait_for_trigger_calls(1, TIMEOUT).await;
+    assert_eq!(calls, vec!["v_lights".to_owned()]);
+
+    // Same action again within 200 ms: refused locally, the game never sees it.
+    send(
+        &observer,
+        r#"{"action":"v_lights","source":"test/lights"}"#,
+        false,
+    )
+    .await;
+    let result = next_result(&mut observer).await.expect("a result");
+    assert_eq!(result["status"], "RATE_LIMITED", "{result}");
+
+    // Not in the game's list.
+    send(
+        &observer,
+        r#"{"action":"v_self_destruct","source":"test/x","confirmed":true}"#,
+        false,
+    )
+    .await;
+    let result = next_result(&mut observer).await.expect("a result");
+    assert_eq!(result["status"], "REJECTED", "{result}");
+
+    // No source.
+    send(&observer, r#"{"action":"v_toggle_landing_system"}"#, false).await;
+    let result = next_result(&mut observer).await.expect("a result");
+    assert_eq!(result["status"], "REJECTED", "{result}");
+
+    assert_eq!(mock.counters().trigger_calls, vec!["v_lights".to_owned()]);
+    stop.send(()).unwrap();
+    bridge.await.unwrap().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn commands_are_ignored_unless_enabled() {
+    let broker = start_broker();
+    let mock = mock_game().await;
+    let mut observer = Observer::connect(broker, "sc/#").await;
+    let (stop, bridge) = spawn_bridge(broker, mock.addr().to_string(), false);
+    wait_ready(&mut observer).await;
+
+    send(
+        &observer,
+        r#"{"action":"v_lights","source":"test/lights"}"#,
+        false,
+    )
+    .await;
+    assert_eq!(next_result(&mut observer).await, None);
+    assert_eq!(mock.counters().trigger_calls, Vec::<String>::new());
+    stop.send(()).unwrap();
+    bridge.await.unwrap().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn retained_commands_never_fire_on_subscribe() {
+    let broker = start_broker();
+    let mock = mock_game().await;
+    let mut observer = Observer::connect(broker, "sc/#").await;
+    // A stale retained command sits on the broker before the bridge starts (or reconnects).
+    send(
+        &observer,
+        r#"{"action":"v_toggle_landing_system","source":"test/gear"}"#,
+        true,
+    )
+    .await;
+
+    let (stop, bridge) = spawn_bridge(broker, mock.addr().to_string(), true);
+    let result = next_result(&mut observer).await.expect("a result");
+    assert_eq!(result["status"], "REJECTED", "{result}");
+    assert!(result["message"].as_str().unwrap().contains("retained"));
+    wait_ready(&mut observer).await;
+    assert_eq!(mock.counters().trigger_calls, Vec::<String>::new());
+
+    send(&observer, "", true).await; // clear it
+    stop.send(()).unwrap();
     bridge.await.unwrap().unwrap();
 }

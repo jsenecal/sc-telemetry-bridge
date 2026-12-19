@@ -115,6 +115,7 @@ async fn run(cli: Cli) -> Result<(), Error> {
             let options = BridgeOptions {
                 fields,
                 min_interval: Duration::from_millis(publish.publish_interval_ms),
+                commands: publish.enable_commands,
             };
             let shutdown = async {
                 let _ = tokio::signal::ctrl_c().await;
