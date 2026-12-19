@@ -26,8 +26,13 @@ thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Plain MQTT only: the default rustls feature pulls C crypto code into the static builds.
+rumqttc = { version = "0.25.1", default-features = false }
+serde_json = "1.0.157"
+serde = { version = "1.0.230", features = ["derive"] }
 
 [dev-dependencies]
+rumqttd = { version = "0.20.0", default-features = false }
 sc-telemetry-mock = { path = "vendor/starcitizen-sdk/crates/sc-telemetry-mock" }
 tokio = { version = "1", features = ["full", "test-util"] }
 

@@ -23,6 +23,67 @@ pub struct GameArgs {
     pub game_addr: String,
 }
 
+/// The environment variable that holds the MQTT password.
+pub const MQTT_PASSWORD_ENV: &str = "SCB_MQTT_PASSWORD";
+
+/// The MQTT broker and topic namespace.
+#[derive(Debug, Clone, Args)]
+pub struct MqttArgs {
+    /// MQTT broker host.
+    #[arg(long, env = "SCB_MQTT_HOST", default_value = "localhost")]
+    pub mqtt_host: String,
+    /// MQTT broker port (plain TCP).
+    #[arg(long, env = "SCB_MQTT_PORT", default_value_t = 1883)]
+    pub mqtt_port: u16,
+    /// MQTT username. The password comes from `SCB_MQTT_PASSWORD` only.
+    #[arg(long, env = "SCB_MQTT_USERNAME")]
+    pub mqtt_username: Option<String>,
+    /// MQTT client id. Must be unique on the broker.
+    #[arg(long, env = "SCB_MQTT_CLIENT_ID", default_value = "sc-bridge")]
+    pub mqtt_client_id: String,
+    /// Prefix of every topic the bridge publishes or subscribes to.
+    #[arg(long, env = "SCB_MQTT_BASE_TOPIC", default_value = "sc", value_parser = parse_base_topic)]
+    pub base_topic: String,
+}
+
+/// What `sc-bridge run` publishes.
+#[derive(Debug, Clone, Args)]
+pub struct PublishArgs {
+    /// Minimum time between two publishes of the same topic, in milliseconds.
+    #[arg(long, env = "SCB_PUBLISH_INTERVAL_MS", default_value_t = 250)]
+    pub publish_interval_ms: u64,
+    /// Comma-separated field ids to publish on top of the defaults (`id` or `prefix*`).
+    #[arg(long, env = "SCB_FIELDS_INCLUDE", default_value = "")]
+    pub fields_include: String,
+    /// Comma-separated field ids not to publish (`id` or `prefix*`).
+    #[arg(long, env = "SCB_FIELDS_EXCLUDE", default_value = "")]
+    pub fields_exclude: String,
+}
+
+/// Checks a base topic: non-empty, no wildcards, no leading or trailing `/`.
+///
+/// # Errors
+///
+/// Returns a message for an unusable topic.
+pub fn parse_base_topic(base: &str) -> Result<String, String> {
+    let base = base.trim();
+    if base.is_empty() || base.starts_with('/') || base.ends_with('/') || base.contains(['+', '#'])
+    {
+        return Err(format!(
+            "`{base}` is not a usable base topic: no wildcards, no leading or trailing `/`"
+        ));
+    }
+    Ok(base.to_owned())
+}
+
+/// Reads the MQTT password from [`MQTT_PASSWORD_ENV`]; unset or empty is `None`.
+#[must_use]
+pub fn mqtt_password_from_env() -> Option<String> {
+    std::env::var(MQTT_PASSWORD_ENV)
+        .ok()
+        .filter(|p| !p.is_empty())
+}
+
 /// Reads and checks the passphrase from [`PASSPHRASE_ENV`].
 ///
 /// Returns `Ok(None)` when the variable is unset or empty: the game will then refuse the
@@ -80,6 +141,15 @@ mod tests {
             parse_game_addr(" 127.0.0.1:2942 ").unwrap(),
             "127.0.0.1:2942"
         );
+    }
+
+    #[test]
+    fn base_topics() {
+        assert_eq!(parse_base_topic(" sc ").unwrap(), "sc");
+        assert_eq!(parse_base_topic("home/sc").unwrap(), "home/sc");
+        for bad in ["", "/sc", "sc/", "sc/#", "a+b"] {
+            assert!(parse_base_topic(bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

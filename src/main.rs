@@ -6,9 +6,15 @@ use clap::{Parser, Subcommand};
 use sc_telemetry_bridge::{
     Error,
     actions::{ActionsFormat, format_actions},
-    config::{GameArgs, PASSPHRASE_ENV, passphrase_from_env},
+    bridge::{self, BridgeOptions},
+    config::{
+        GameArgs, MqttArgs, PASSPHRASE_ENV, PublishArgs, mqtt_password_from_env,
+        passphrase_from_env,
+    },
     dump::{DumpOptions, dump},
+    fields::{parse_patterns, select},
     game::Game,
+    mqtt::MqttSettings,
 };
 use tracing_subscriber::EnvFilter;
 
@@ -28,6 +34,13 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Run the bridge: publish game telemetry to MQTT.
+    Run {
+        #[command(flatten)]
+        mqtt: MqttArgs,
+        #[command(flatten)]
+        publish: PublishArgs,
+    },
     /// Print decoded telemetry frames.
     Dump {
         /// Stop after this many frames.
@@ -79,6 +92,36 @@ async fn run(cli: Cli) -> Result<(), Error> {
     let mut game = Game::connect(&cli.game.game_addr, passphrase);
 
     match cli.command {
+        Command::Run { mqtt, publish } => {
+            let settings = MqttSettings {
+                host: mqtt.mqtt_host,
+                port: mqtt.mqtt_port,
+                username: mqtt.mqtt_username,
+                password: mqtt_password_from_env(),
+                client_id: mqtt.mqtt_client_id,
+                base: mqtt.base_topic,
+            };
+            let fields = select(
+                &parse_patterns(&publish.fields_include),
+                &parse_patterns(&publish.fields_exclude),
+            );
+            tracing::info!(
+                game = cli.game.game_addr,
+                broker = format!("{}:{}", settings.host, settings.port),
+                base = settings.base,
+                fields = fields.len(),
+                "starting bridge"
+            );
+            let options = BridgeOptions {
+                fields,
+                min_interval: Duration::from_millis(publish.publish_interval_ms),
+            };
+            let shutdown = async {
+                let _ = tokio::signal::ctrl_c().await;
+                tracing::info!("shutting down");
+            };
+            bridge::run(&mut game, &settings, options, shutdown).await
+        }
         Command::Dump { count, compact } => {
             let options = DumpOptions { count, compact };
             let mut stdout = io::stdout().lock();

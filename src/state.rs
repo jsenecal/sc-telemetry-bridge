@@ -141,6 +141,20 @@ impl Tracker {
         updates
     }
 
+    /// Tracks a value that is not a catalog field (game state, menu, mode) under
+    /// `<base>/state/<id>`, with the same change and rate rules as text fields. `None` publishes
+    /// `none`.
+    pub fn update_extra(
+        &mut self,
+        id: &'static str,
+        value: Option<&str>,
+        now: Instant,
+    ) -> Option<Update> {
+        let candidate = Published::Text(value.unwrap_or(NONE_PAYLOAD).to_owned());
+        let slot = self.slots.entry(Key::State(id)).or_default();
+        consider(slot, Key::State(id), candidate, 0.0, now, self.min_interval)
+    }
+
     /// Everything published so far, for republishing after an MQTT reconnect.
     #[must_use]
     pub fn snapshot(&self) -> Vec<Update> {
@@ -297,6 +311,20 @@ mod tests {
         let snapshot = t.snapshot();
         assert_eq!(payload_of(&snapshot, Key::State("shields")), Some("50"));
         assert_eq!(snapshot.len(), 4); // shields, hull, oxygen, oxygen alert
+    }
+
+    #[test]
+    fn extras_publish_on_change() {
+        let mut t = tracker();
+        let start = Instant::now();
+        let first = t.update_extra("game_state", Some("IN_GAME"), start);
+        assert_eq!(first.map(|u| u.payload), Some("IN_GAME".to_owned()));
+        assert_eq!(
+            t.update_extra("game_state", Some("IN_GAME"), start + INTERVAL),
+            None
+        );
+        let gone = t.update_extra("game_state", None, start + INTERVAL);
+        assert_eq!(gone.map(|u| u.payload), Some("none".to_owned()));
     }
 
     #[test]

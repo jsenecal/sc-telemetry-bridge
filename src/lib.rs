@@ -5,11 +5,13 @@
 
 pub mod actions;
 pub mod alerts;
+pub mod bridge;
 pub mod config;
 pub mod dump;
 pub mod encode;
 pub mod fields;
 pub mod game;
+pub mod mqtt;
 pub mod state;
 pub mod status;
 
