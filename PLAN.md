@@ -112,6 +112,10 @@ Decisions:
 
 ## 4. MQTT contract
 
+The displays in [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays) are built
+against this contract. A change to a topic or a payload needs a matching change there, and the
+`breaking` label here.
+
 Base topic `sc` (`SCB_MQTT_BASE_TOPIC`). Topic names are CIG's stable field ids from
 `sc-field-catalog` (`vendor/starcitizen-sdk/crates/sc-field-catalog/fields.toml`), not a
 hand-made hierarchy, so the bridge, Home Assistant, ESPHome and StarDeck all use the same names.
@@ -186,8 +190,9 @@ Publishing rules:
    files, and restart on failure. `SCB_LOG_DIR` gives file logs to any command. Not done:
    Windows Credential Manager, since a `LocalService` service cannot read the player's stored
    credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.
-8. [x] ESPHome displays in `esphome/` for Guition's ESP32-P4 panels (ESPHome pinned in
-   `esphome/mise.toml`): a complete HUD for the 10.1" JC8012P4A1 with flight, driving and
+8. [x] ESPHome displays for Guition's ESP32-P4 panels, now in their own repo,
+   [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays) (split out 2026-12-19 with
+   its history; it follows the contract in section 4): a complete HUD for the 10.1" JC8012P4A1 with flight, driving and
    on-foot pages chosen from `locomotion` and `veh_type`, and tiles that toggle their system
    with the catalog's action; a full landscape cockpit for the 7" JC1060P470 (shields and
    faces, hull, speed, quantum, ten annunciators, six command buttons that show the game's
@@ -240,6 +245,9 @@ These are hard requirements, not suggestions:
   cargo tests. Capture files from real sessions can be replayed with it.
 - ~~Which display?~~ Decided 2026-12-19: Guition ESP32-P4 panels (ESP32-C6 Wi-Fi): JC1060P470
   (7"), JC8012P4A1 (10.1") and JC4880P443 (4.3", reduced screen). The CYD config was dropped.
+  The configs moved to their own repo, `jsenecal/sc-lvgl-displays`: different tools, CI and
+  releases from the bridge; they share only the MQTT contract (section 4), so a change to it
+  needs a matching change there.
 - ~~Protos: commit or fetch?~~ Decided: git submodule `vendor/starcitizen-sdk` at a pinned tag.
   The SDK crates are path dependencies on it, so the submodule pin is the only SDK version.
 - ~~Language?~~ Decided 2026-12-18: Rust, see section 2.

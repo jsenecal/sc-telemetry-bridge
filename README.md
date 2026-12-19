@@ -73,8 +73,8 @@ everything up through MQTT discovery as one "Star Citizen" device; `docs/home-as
 lists the entities and has example automations (lamp red on shield failure, blue during quantum
 travel, ...).
 
-Touch displays for the cockpit (Guition ESP32-P4 panels, 4.3" to 10.1", ESPHome) are in
-`esphome/`.
+Touch displays for the cockpit (Guition ESP32-P4 panels, 4.3" to 10.1", ESPHome and LVGL)
+live in their own repo: [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays).
 
 ### Windows service
 
