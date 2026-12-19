@@ -4,10 +4,10 @@ Bridge between the Star Citizen Game Telemetry API (Alpha 5.0, `sc.game.telemetr
 MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch displays can act
 as a home-made StarDeck.
 
-Status: Rust (switched from Python 2026-12-18). Milestones 1-7 and 9 done (bridge, MQTT, commands,
-HA discovery, Windows service, HA examples), tested against the SDK mock and an in-process broker. `dump`
-works against the real game; `run` and the service not yet tried against the real game or the
-cluster broker. Next: milestone 8 (ESPHome CYD).
+Status: Rust (switched from Python 2026-12-18). Milestones 1-9 done (bridge, MQTT, commands, HA
+discovery, Windows service, HA examples, ESPHome display), tested against the SDK mock and an in-process broker. `dump`
+works against the real game; `run`, the service, the HA examples and the display not yet tried for
+real. Next: a v0.1.0 release and the first real end-to-end run.
 
 ## 1. What the game exposes
 
@@ -186,8 +186,11 @@ Publishing rules:
    files, and restart on failure. `SCB_LOG_DIR` gives file logs to any command. Not done:
    Windows Credential Manager, since a `LocalService` service cannot read the player's stored
    credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.
-8. ESPHome CYD config in `esphome/`: LVGL page with shield gauge (per face), hull bar, quantum
-   state + ETA, annunciator tiles, buttons for gear, lights, doors, master mode.
+8. [x] ESPHome CYD config in `esphome/` (ESPHome pinned in `esphome/mise.toml`): LVGL page with
+   shield arc and faces, hull bar, quantum state and ETA, six annunciator tiles, and buttons for
+   gear, lights, doors and master mode that show the game's state. Written for the 2.8"
+   ILI9341 + XPT2046 board (the exact variant is still unknown, see section 7); validated and
+   compiled, not yet flashed.
 9. [x] `docs/home-assistant.md`: entities (predictable `sc_<field_id>` ids through
    `default_entity_id`), the no-automated-actions rule, example automations (shields, quantum,
    missile, vitals, game session) and a dashboard card. [ ] Try them in Home Assistant.
@@ -233,7 +236,8 @@ These are hard requirements, not suggestions:
   "confirm" actions must need a deliberate hold, like StarDeck's 1.5 s.
 - ~~Testing without the game?~~ Decided: `sc-telemetry-mock` from the SDK, used directly in
   cargo tests. Capture files from real sessions can be replayed with it.
-- Which CYD variant exactly (2.8" ILI9341 + XPT2046 is the common one)? Affects ESPHome config.
+- Which CYD variant exactly? `esphome/sc-cyd.yaml` assumes the common 2.8" ILI9341 + XPT2046
+  (ESP32-2432S028R); `esphome/README.md` lists what to change for others.
 - ~~Protos: commit or fetch?~~ Decided: git submodule `vendor/starcitizen-sdk` at a pinned tag.
   The SDK crates are path dependencies on it, so the submodule pin is the only SDK version.
 - ~~Language?~~ Decided 2026-12-18: Rust, see section 2.

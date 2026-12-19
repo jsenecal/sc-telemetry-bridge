@@ -1,0 +1,5 @@
+[tools]
+# ESPHome for the CYD display config in this folder: `esphome config sc-cyd.yaml` validates it,
+# `esphome run sc-cyd.yaml` builds and flashes. Installed with uv (pipx backend).
+uv = "latest"
+"pipx:esphome" = "2026.12.1"

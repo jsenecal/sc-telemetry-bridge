@@ -73,6 +73,8 @@ everything up through MQTT discovery as one "Star Citizen" device; `docs/home-as
 lists the entities and has example automations (lamp red on shield failure, blue during quantum
 travel, ...).
 
+A touch display for the cockpit (ESP32 "Cheap Yellow Display", ESPHome) is in `esphome/`.
+
 ### Windows service
 
 To run the bridge in the background from boot, without a console window, open an
