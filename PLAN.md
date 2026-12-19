@@ -5,8 +5,8 @@ MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch 
 as a home-made StarDeck.
 
 Status: Rust (switched from Python 2026-12-18). Milestones 1-6 done (bridge, MQTT, commands, HA
-discovery), tested against the SDK mock and an in-process broker. Not yet run against the real
-game or the cluster broker. Next: milestone 7 (Windows deployment), then 8-9.
+discovery), tested against the SDK mock and an in-process broker. `dump` works against the real
+game; `run` not yet tried against the real game or the cluster broker. Next: milestone 7 (Windows deployment), then 8-9.
 
 ## 1. What the game exposes
 
@@ -165,7 +165,8 @@ Publishing rules:
    passphrase only from `SCB_PASSPHRASE` or `.env`, never a flag, never logged), `Game` wraps
    `stream::spawn`, `ConnectionStatus` maps to `BridgeStatus`, `sc-bridge dump` prints frames,
    `sc-bridge actions` prints the action list (table or Markdown). Tested against the mock
-   (`cargo run --example mock_game` runs it standalone). [ ] Run against the real game.
+   (`cargo run --example mock_game` runs it standalone). [x] Ran against the real game
+   (2026-12-19, main menu): connected, 191 actions listed, frames decoded.
 3. [x] State model on `sc-field-catalog`: `encode` (catalog rules to payloads), `fields`
    (selection), `alerts` (levels from catalog limits), `state::Tracker` (change detection,
    deadband, deferring rate limit, `none` on session loss, snapshot). Unit tests.
