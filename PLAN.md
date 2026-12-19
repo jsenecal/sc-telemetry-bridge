@@ -5,9 +5,9 @@ MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch 
 as a home-made StarDeck.
 
 Status: Rust (switched from Python 2026-12-18). Milestones 1-9 done (bridge, MQTT, commands, HA
-discovery, Windows service, HA examples, ESPHome display), tested against the SDK mock and an in-process broker. `dump`
-works against the real game; `run`, the service, the HA examples and the display not yet tried for
-real. Next: a v0.1.0 release and the first real end-to-end run.
+discovery, Windows service, HA examples, ESPHome display), tested against the SDK mock and an
+in-process broker. `dump` works against the real game; `run`, the service, the HA examples and
+the display not yet tried for real. Next: a v0.1.0 release and the first real end-to-end run.
 
 ## 1. What the game exposes
 
