@@ -80,7 +80,7 @@ Gaming PC (Windows)                         LAN / homelab
 |   gRPC 127.0.0.1:2942    |               |                           |
 |          ^               |   MQTT        |   Home Assistant          |
 | sc-telemetry-bridge  ----+-------------->|     (MQTT discovery)      |
-|  - stream -> state       |<--------------+   ESP32 CYD displays      |
+|  - stream -> state       |<--------------+   ESP32-P4 displays       |
 |  - state  -> MQTT        |  cmd topic    |     (ESPHome + LVGL)      |
 |  - cmd    -> Trigger     |               +---------------------------+
 +--------------------------+
@@ -249,5 +249,5 @@ These are hard requirements, not suggestions:
   regeneration with clear status, and publishes the topics in section 4 at sane rates.
 - HA shows ship sensors via discovery; one example automation changes a lamp colour on shield
   state.
-- One CYD shows shields, hull, quantum, and has working gear and lights buttons.
+- One display shows shields, hull, quantum, and has working gear and lights buttons.
 - `cargo fmt --check` and `cargo clippy` clean, `cargo test` passes, README explains setup and the rules in section 6.
