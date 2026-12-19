@@ -4,8 +4,8 @@ Bridge between the Star Citizen Game Telemetry API (Alpha 5.0, `sc.game.telemetr
 MQTT, so Home Assistant can react to ship state (lamps, alerts) and ESP32 touch displays can act
 as a home-made StarDeck.
 
-Status: switched from Python to Rust (2026-12-18). Milestone 1 (SDK + skeleton) done. Next:
-milestone 2 (`sc-bridge dump`).
+Status: Rust (switched from Python 2026-12-18). Milestones 1 and 2 done; milestone 2 still needs
+a run against the real game on the gaming PC. Next: milestone 3 (state model).
 
 ## 1. What the game exposes
 
@@ -148,9 +148,11 @@ Publishing rules:
    `sc-5.0.4`. Cargo project with the SDK crates as path dependencies, `sc-bridge` binary
    skeleton, integration tests against `sc-telemetry-mock` (frames arrive; a wrong passphrase
    gives `Unauthenticated`).
-2. Client + dump: config (address, passphrase from `SCB_PASSPHRASE`, never logged), run
-   `stream::spawn`, map `ConnectionStatus` to bridge status, `sc-bridge dump` prints frames,
-   `sc-bridge actions` prints the action list. Test against the mock, then the real game.
+2. [x] Client + dump: config (`SCB_GAME_ADDR` / `--game-addr`, validated up front;
+   passphrase only from `SCB_PASSPHRASE` or `.env`, never a flag, never logged), `Game` wraps
+   `stream::spawn`, `ConnectionStatus` maps to `BridgeStatus`, `sc-bridge dump` prints frames,
+   `sc-bridge actions` prints the action list (table or Markdown). Tested against the mock
+   (`cargo run --example mock_game` runs it standalone). [ ] Run against the real game.
 3. State model: flatten frames into topic -> value (field ids from `sc-field-catalog` where it
    covers a value), track last-seen per sub-frame, change detection + deadband + rate limit.
    Unit tests with hand-built frames.

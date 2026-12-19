@@ -7,6 +7,9 @@ description = "Star Citizen Game Telemetry API to MQTT bridge for Home Assistant
 publish = false
 exclude = ["vendor"]
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "sc-bridge"
 path = "src/main.rs"
@@ -14,12 +17,16 @@ path = "src/main.rs"
 [dependencies]
 # CIG's SDK crates are not on crates.io. They come from the vendor/starcitizen-sdk submodule, so
 # the submodule's pinned tag is the single source of truth for the SDK version.
+sc-telemetry-client = { path = "vendor/starcitizen-sdk/crates/sc-telemetry-client" }
+sc-telemetry-proto = { path = "vendor/starcitizen-sdk/crates/sc-telemetry-proto" }
 clap = { version = "4", features = ["derive", "env"] }
+dotenvy = "0.15"
+thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [dev-dependencies]
-# Moves to [dependencies] in milestone 2, when the binary starts using it.
-sc-telemetry-client = { path = "vendor/starcitizen-sdk/crates/sc-telemetry-client" }
 sc-telemetry-mock = { path = "vendor/starcitizen-sdk/crates/sc-telemetry-mock" }
 tokio = { version = "1", features = ["full", "test-util"] }
 

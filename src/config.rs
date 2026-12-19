@@ -1,0 +1,100 @@
+//! Configuration shared by the commands.
+//!
+//! The passphrase is read only from the `SCB_PASSPHRASE` environment variable (or `.env`), never
+//! from a command-line flag, so it does not show in the process list or shell history.
+
+use clap::Args;
+use sc_telemetry_client::Passphrase;
+
+/// The environment variable that holds the game telemetry passphrase.
+pub const PASSPHRASE_ENV: &str = "SCB_PASSPHRASE";
+
+/// Where the game's telemetry service listens.
+#[derive(Debug, Clone, Args)]
+pub struct GameArgs {
+    /// Address of the game's telemetry service (`host:port`).
+    #[arg(
+        long,
+        env = "SCB_GAME_ADDR",
+        default_value = "127.0.0.1:2942",
+        value_parser = parse_game_addr,
+        global = true
+    )]
+    pub game_addr: String,
+}
+
+/// Reads and checks the passphrase from [`PASSPHRASE_ENV`].
+///
+/// Returns `Ok(None)` when the variable is unset or empty: the game will then refuse the
+/// connection, which the commands report as an authentication failure.
+///
+/// # Errors
+///
+/// Returns [`crate::Error::InvalidPassphrase`] when the value is too long or not printable ASCII.
+pub fn passphrase_from_env() -> Result<Option<Passphrase>, crate::Error> {
+    let raw = std::env::var(PASSPHRASE_ENV).unwrap_or_default();
+    Ok(Passphrase::parse(&raw)?)
+}
+
+/// Checks a game address: `host:port`, optionally prefixed with `http://` or `https://`.
+///
+/// The SDK retries a bad address forever, so it is rejected here, when the arguments are parsed.
+///
+/// # Errors
+///
+/// Returns a message when the host is empty or the port is not a number from 1 to 65535.
+pub fn parse_game_addr(addr: &str) -> Result<String, String> {
+    let trimmed = addr.trim();
+    let rest = trimmed
+        .strip_prefix("http://")
+        .or_else(|| trimmed.strip_prefix("https://"))
+        .unwrap_or(trimmed);
+    let invalid =
+        || format!("`{addr}` is not a game address, expected host:port like 127.0.0.1:2942");
+    let (host, port) = rest.rsplit_once(':').ok_or_else(invalid)?;
+    if host.is_empty() || host.contains(['/', ' ']) {
+        return Err(invalid());
+    }
+    match port.parse::<u16>() {
+        Ok(port) if port > 0 => Ok(trimmed.to_owned()),
+        _ => Err(invalid()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_valid_addresses() {
+        for addr in [
+            "127.0.0.1:2942",
+            "localhost:2942",
+            "[::1]:2942",
+            "http://127.0.0.1:2942",
+            " 192.168.1.10:2942 ",
+        ] {
+            assert!(parse_game_addr(addr).is_ok(), "{addr}");
+        }
+        assert_eq!(
+            parse_game_addr(" 127.0.0.1:2942 ").unwrap(),
+            "127.0.0.1:2942"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_addresses() {
+        for addr in [
+            "",
+            "   ",
+            "127.0.0.1",
+            ":2942",
+            "host:",
+            "host:0",
+            "host:70000",
+            "a/b:1",
+        ] {
+            assert!(parse_game_addr(addr).is_err(), "{addr:?}");
+        }
+    }
+}

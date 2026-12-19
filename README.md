@@ -37,9 +37,24 @@ Game actions are only ever sent in response to a deliberate player input (a butt
 Never wire a Home Assistant automation or any telemetry-driven logic to the command topic. This
 is required by the Star Citizen Developer Terms.
 
-## Quick start (once implemented)
+## Usage
 
 ```
-cp .env.example .env   # set SCB_PASSPHRASE from the game options
-sc-bridge run
+cp .env.example .env        # set SCB_PASSPHRASE from the game options
+sc-bridge actions           # list the actions the game lets us trigger
+sc-bridge actions --format markdown > docs/actions.md
+sc-bridge dump -n 5         # print five decoded frames (--compact for one line each)
 ```
+
+The passphrase is read only from `SCB_PASSPHRASE` (environment or `.env`), never from a flag.
+`SCB_GAME_ADDR` (or `--game-addr`) sets the game address, default `127.0.0.1:2942`. Set
+`RUST_LOG=debug` for more logging.
+
+Without the game, run the SDK's mock server and point the bridge at it:
+
+```
+cargo run --example mock_game            # prints its address; passphrase "mock-passphrase"
+SCB_GAME_ADDR=<address> SCB_PASSPHRASE=mock-passphrase cargo run -- dump -n 3
+```
+
+`sc-bridge run` (the MQTT bridge itself) comes in later milestones, see `PLAN.md`.
