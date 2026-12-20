@@ -6,8 +6,10 @@ as a home-made StarDeck.
 
 Status: Rust (switched from Python 2026-12-18). Milestones 1-9 done (bridge, MQTT, commands, HA
 discovery, Windows service, HA examples, ESPHome displays), tested against the SDK mock and an
-in-process broker. `dump` works against the real game; `run`, the service, the HA examples and
-the display not yet tried for real. Next: a v0.1.0 release and the first real end-to-end run.
+in-process broker. Live end to end since 2026-12-20 (v0.1.3): real game -> bridge -> EMQX ->
+Home Assistant (entities available) and the 7" display (design E, values confirmed on the
+broker). Not yet tried for real: the Windows service, the HA example automations, the command
+buttons, and the 10.1" and 4.3" displays.
 
 ## 1. What the game exposes
 
@@ -197,7 +199,7 @@ Publishing rules:
    with the catalog's action; a full landscape cockpit for the 7" JC1060P470 (shields and
    faces, hull, speed, quantum, ten annunciators, six command buttons that show the game's
    state); and a compact one for the 4.3" JC4880P443 (shields, hull, quantum, gear and lights). Shared base, per-board hardware files, relative layouts. Validated and compiled
-   for all three, not yet flashed.
+   for all three; the 7" is flashed and live (the displays now live in sc-lvgl-displays).
 9. [x] `docs/home-assistant.md`: entities (predictable `sc_<field_id>` ids through
    `default_entity_id`), the no-automated-actions rule, example automations (shields, quantum,
    missile, vitals, game session) and a dashboard card. [ ] Try them in Home Assistant.
