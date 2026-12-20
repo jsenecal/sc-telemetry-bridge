@@ -66,6 +66,9 @@ pub fn encode(def: &FieldDef, value: Option<Value<'_>>) -> Payload {
         // aUEC balances beyond 2^53 are not a concern.
         #[allow(clippy::cast_precision_loss)]
         Value::I64(v) => number(def, v as f64),
+        // A gauge without a maximum holds no reading: the game leaves body temperature empty
+        // (0 of 0) in some situations, and 0 degrees would read as critical.
+        Value::Gauge { max, .. } if max <= 0.0 => Payload::None,
         Value::Gauge { current, .. } => number(def, f64::from(current)),
         Value::Bool(v) => Payload::Text(on_off(v).to_owned()),
         Value::Availability { enabled, active } => Payload::Text(
@@ -150,6 +153,28 @@ mod tests {
     fn ratios_are_percent_at_catalog_precision() {
         assert_eq!(text("shields", Value::F32(0.8765)), "88");
         assert_eq!(text("hull", Value::F32(1.0)), "100");
+    }
+
+    #[test]
+    fn a_gauge_without_a_maximum_is_no_reading() {
+        let empty = encode(
+            def("body_temp"),
+            Some(Value::Gauge {
+                current: 0.0,
+                max: 0.0,
+            }),
+        );
+        assert_eq!(empty.as_str(), "none");
+        assert_eq!(
+            text(
+                "body_temp",
+                Value::Gauge {
+                    current: 36.9,
+                    max: 45.0
+                }
+            ),
+            "36.9"
+        );
     }
 
     #[test]
