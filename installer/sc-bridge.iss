@@ -1,4 +1,5 @@
-; Inno Setup script for the Windows installer: installs sc-bridge.exe into the service's home,
+; Inno Setup script for the Windows installer (no line may start with #: ISPP reads it as a
+; directive): installs sc-bridge.exe into the service's home,
 ; %ProgramData%\sc-bridge, asks for the broker and the game passphrase, tests the broker, and
 ; runs `sc-bridge setup --unattended --service`, which writes the locked-down .env and installs
 ; and starts the service. The answers reach it in SCB_SETUP_* variables, never on its command
@@ -254,8 +255,8 @@ begin
   else if (CurPageID = GamePage.ID) and (GamePage.Values[0] = '')
     and (CurrentValue('SCB_PASSPHRASE', '') = '') then
     Result := MsgBox('Without the passphrase the game refuses the bridge. ' +
-      'You can add it later with "Configure SC Telemetry Bridge" in the Start menu.' +
-      #13#10#13#10 + 'Continue without it?', mbConfirmation, MB_YESNO) = IDYES;
+      'You can add it later with "Configure SC Telemetry Bridge" in the Start menu.' + #13#10#13#10 +
+      'Continue without it?', mbConfirmation, MB_YESNO) = IDYES;
 end;
 
 { Stops the running service so its executable can be replaced. }
@@ -284,8 +285,8 @@ begin
   WizardForm.StatusLabel.Caption := 'Setting up and starting the service...';
   try
     if RunBridge(ExpandConstant('{app}\sc-bridge.exe'), Params, Output) <> 0 then
-      SuppressibleMsgBox('The service could not be set up:' + #13#10#13#10 + Output +
-        #13#10 + 'Run "Configure SC Telemetry Bridge" from the Start menu to try again.',
+      SuppressibleMsgBox('The service could not be set up:' + #13#10#13#10 + Output + #13#10 +
+        'Run "Configure SC Telemetry Bridge" from the Start menu to try again.',
         mbError, MB_OK, IDOK);
   finally
     ClearAnswers;
