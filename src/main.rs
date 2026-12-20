@@ -234,6 +234,7 @@ async fn run_bridge(
         min_interval: Duration::from_millis(publish.publish_interval_ms),
         commands: publish.enable_commands,
         discovery_prefix: publish.ha_discovery.then_some(publish.ha_discovery_prefix),
+        refresh_rate: publish.refresh_rate,
     };
     bridge::run(&mut game, &settings, options, shutdown).await
 }

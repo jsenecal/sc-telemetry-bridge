@@ -22,6 +22,7 @@ use crate::{
     discovery,
     game::{Game, log_status},
     mqtt::{self, MqttEvent, MqttSettings},
+    refresh::Refresher,
     state::{Tracker, Update},
     status::BridgeStatus,
 };
@@ -40,6 +41,9 @@ pub struct BridgeOptions {
     pub commands: bool,
     /// Home Assistant discovery prefix, or `None` to skip discovery.
     pub discovery_prefix: Option<String>,
+    /// Retained state republished per second, walking through every topic in turn so a client
+    /// that missed part of the retained burst catches up within one pass; 0 turns it off.
+    pub refresh_rate: u32,
 }
 
 /// One entry of the retained `<base>/actions` list.
@@ -65,6 +69,7 @@ struct Bridge {
     status: Option<BridgeStatus>,
     dropped: u64,
     debouncer: Debouncer,
+    refresher: Refresher,
 }
 
 fn publish_result(client: &AsyncClient, base: &str, result: &CommandResult) {
@@ -209,6 +214,26 @@ impl Bridge {
         }
     }
 
+    /// Republishes the next few entries of the state (the bridge status counts as one), at the
+    /// refresher's pace.
+    fn refresh(&mut self, game: &Game, elapsed: Duration) {
+        if !self.connected || !self.refresher.enabled() {
+            return;
+        }
+        let snapshot = self.tracker.snapshot();
+        let indices = self.refresher.take(snapshot.len() + 1, elapsed);
+        let mut updates = Vec::with_capacity(indices.len());
+        for i in indices {
+            if let Some(update) = snapshot.get(i) {
+                updates.push(update.clone());
+            } else {
+                let status = BridgeStatus::from(&*game.rx.status.borrow());
+                self.publish_status(status, true);
+            }
+        }
+        self.publish_updates(updates);
+    }
+
     fn update_state(&mut self, frame: Option<&TelemetryStreamResponse>) {
         let now = Instant::now();
         let mut updates = self.tracker.update(frame, now);
@@ -250,6 +275,7 @@ pub async fn run(
         status: None,
         dropped: 0,
         debouncer: Debouncer::default(),
+        refresher: Refresher::new(options.refresh_rate),
     };
     if options.commands {
         tracing::info!(topic = bridge.command_topic(), "player commands enabled");
@@ -335,6 +361,7 @@ pub async fn run(
             _ = tick.tick() => {
                 let frame = game.rx.frames.borrow().clone();
                 bridge.update_state(frame.as_ref());
+                bridge.refresh(game, TICK);
             }
         }
     };

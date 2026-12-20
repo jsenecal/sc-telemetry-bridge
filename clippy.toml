@@ -1,1 +1,1 @@
-doc-valid-idents = ["StarDeck", "LocalService", "LocalSystem", ".."]
+doc-valid-idents = ["ESPHome", "StarDeck", "LocalService", "LocalSystem", ".."]

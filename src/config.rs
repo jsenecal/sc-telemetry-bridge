@@ -52,6 +52,10 @@ pub struct PublishArgs {
     /// Minimum time between two publishes of the same topic, in milliseconds.
     #[arg(long, env = "SCB_PUBLISH_INTERVAL_MS", default_value_t = 250)]
     pub publish_interval_ms: u64,
+    /// Retained values republished per second, cycling through all of them, so a display that
+    /// missed part of the retained burst on connect catches up. 0 turns it off.
+    #[arg(long, env = "SCB_REFRESH_RATE", default_value_t = 10)]
+    pub refresh_rate: u32,
     /// Comma-separated field ids to publish on top of the defaults (`id` or `prefix*`).
     #[arg(long, env = "SCB_FIELDS_INCLUDE", default_value = "")]
     pub fields_include: String,

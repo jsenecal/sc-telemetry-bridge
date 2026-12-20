@@ -14,6 +14,7 @@ pub mod encode;
 pub mod fields;
 pub mod game;
 pub mod mqtt;
+pub mod refresh;
 pub mod state;
 pub mod status;
 

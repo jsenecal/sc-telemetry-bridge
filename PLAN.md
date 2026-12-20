@@ -123,7 +123,7 @@ hand-made hierarchy, so the bridge, Home Assistant, ESPHome and StarDeck all use
 | Topic | Payload | Retained | When |
 |---|---|---|---|
 | `sc/bridge/status` | `online` / `game_offline` / `auth_failed` / `offline` (last will) | yes | on change, on connect |
-| `sc/state/<field_id>` | value, or `none` when there is no reading | yes | on change, rate limited |
+| `sc/state/<field_id>` | value, or `none` when there is no reading | yes | on change, rate limited; also republished in turn at `SCB_REFRESH_RATE` (10/s) |
 | `sc/alert/<field_id>` | `normal` / `warning` / `danger` / `critical` / `none` | yes | on change, for fields with limits |
 | `sc/state/game_state` | `FRONT_END` / `LOADING` / `IN_GAME` / `none` | yes | on change |
 | `sc/state/game_menu_open` | `ON` / `OFF` / `none` | yes | on change |

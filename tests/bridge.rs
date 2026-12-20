@@ -49,6 +49,7 @@ fn options() -> BridgeOptions {
         min_interval: Duration::from_millis(50),
         commands: false,
         discovery_prefix: Some("homeassistant".into()),
+        refresh_rate: 0,
     }
 }
 
@@ -225,6 +226,40 @@ async fn a_long_action_list_is_published() {
         serde_json::from_str(observer.get("sc/actions").unwrap()).unwrap();
     assert_eq!(actions.as_array().map(Vec::len), Some(250));
     stop.send(()).unwrap();
+    handle.await.unwrap().unwrap();
+}
+
+/// With the refresh on, a value that never changes is still republished: a display that dropped
+/// it from the retained burst on connect gets it again within one pass.
+#[tokio::test(flavor = "multi_thread")]
+async fn unchanged_values_are_republished_slowly() {
+    let broker = start_broker();
+    let mock = mock_game().await;
+    let mut observer = Observer::connect(broker, "sc/state/shields").await;
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let settings = settings(broker);
+    let addr = mock.addr().to_string();
+    let handle = tokio::spawn(async move {
+        let mut game = Game::connect(&addr, Passphrase::parse(PASSPHRASE).unwrap());
+        let options = BridgeOptions {
+            refresh_rate: 1000,
+            ..options()
+        };
+        bridge::run(&mut game, &settings, options, async {
+            let _ = stop_rx.await;
+        })
+        .await
+    });
+    // Sample frames carry no shield reading, so the value stays "none" throughout.
+    for n in 1..=3 {
+        let message = observer.next_message("sc/state/shields", TIMEOUT).await;
+        assert_eq!(
+            message.map(|(payload, _)| payload).as_deref(),
+            Some("none"),
+            "shields message {n}"
+        );
+    }
+    stop_tx.send(()).unwrap();
     handle.await.unwrap().unwrap();
 }
 
