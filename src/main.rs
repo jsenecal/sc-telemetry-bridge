@@ -2,6 +2,7 @@
 
 #[cfg(windows)]
 mod service;
+mod wizard;
 
 use std::{
     io,
@@ -53,6 +54,8 @@ struct Cli {
 enum Command {
     /// Run the bridge: publish game telemetry to MQTT.
     Run(RunArgs),
+    /// Ask for the broker and the game passphrase, test the broker and write the `.env`.
+    Setup(wizard::SetupArgs),
     /// Print decoded telemetry frames.
     Dump {
         /// Stop after this many frames.
@@ -256,6 +259,7 @@ async fn run(cli: Cli) -> Result<(), Error> {
             };
             run_bridge(&cli.game, args, shutdown).await
         }
+        Command::Setup(args) => wizard::run(args).await,
         #[cfg(windows)]
         Command::Service { action } => {
             let result = match action {

@@ -192,6 +192,12 @@ Publishing rules:
    files, and restart on failure. `SCB_LOG_DIR` gives file logs to any command. Not done:
    Windows Credential Manager, since a `LocalService` service cannot read the player's stored
    credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.
+   `sc-bridge setup` asks for the broker and the passphrase, tests the broker and writes the
+   `.env` (`--service` then installs the service). An Inno Setup installer
+   (`installer/sc-bridge.iss`, built by CI on a Windows runner) wraps it: wizard pages, broker
+   test, service install, Start menu "Configure", uninstall; releases carry it next to the
+   portable zip. The service folder now has its own ACL (admins change, users read).
+   [ ] Try the installer on the gaming PC.
 8. [x] ESPHome displays for Guition's ESP32-P4 panels, now in their own repo,
    [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays) (split out 2026-12-19 with
    its history; it follows the contract in section 4): a complete HUD for the 10.1" JC8012P4A1 with flight, driving and

@@ -29,10 +29,11 @@ XWIN_ACCEPT_LICENSE=1 cargo xwin build --release --target x86_64-pc-windows-msvc
 `cargo xwin` cross-compiles the Windows build from Linux. It downloads Microsoft's Windows SDK and
 CRT, and `XWIN_ACCEPT_LICENSE=1` accepts Microsoft's licence for them.
 
-CI (`.github/workflows/ci.yml`) runs fmt, clippy and tests, then builds both binaries and uploads
-them as workflow artifacts (`sc-bridge-<sha>-linux-x86_64.tar.gz`,
-`sc-bridge-<sha>-windows-x86_64.zip`). Pushing a `v*` tag also publishes them, with
-`SHA256SUMS`, as a GitHub release.
+CI (`.github/workflows/ci.yml`) runs fmt, clippy and tests, builds both binaries, then builds
+the Windows installer from `installer/sc-bridge.iss` with Inno Setup on a Windows runner. It
+uploads them as workflow artifacts (`sc-bridge-<sha>-linux-x86_64.tar.gz`,
+`sc-bridge-<sha>-windows-x86_64-portable.zip`, `sc-bridge-<sha>-windows-x86_64-setup.exe`).
+Pushing a `v*` tag also publishes them, with `SHA256SUMS`, as a GitHub release.
 
 In an existing clone: `git submodule update --init --depth 1`.
 
@@ -53,8 +54,10 @@ is required by the Star Citizen Developer Terms.
 
 ## Usage
 
+On Windows, the simplest is the installer (next section). By hand:
+
 ```
-cp .env.example .env        # set SCB_PASSPHRASE from the game options, and the MQTT settings
+sc-bridge setup             # asks for the broker and the passphrase, tests the broker, writes .env
 sc-bridge run               # the bridge: game telemetry -> MQTT (+ Home Assistant discovery)
 sc-bridge actions           # list the actions the game lets us trigger
 sc-bridge actions --format markdown -o actions.md   # to a UTF-8 file (PowerShell's > writes UTF-16)
@@ -76,17 +79,36 @@ travel, ...).
 Touch displays for the cockpit (Guition ESP32-P4 panels, 4.3" to 10.1", ESPHome and LVGL)
 live in their own repo: [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays).
 
+`sc-bridge setup` writes the `.env` next to the executable (`--env <path>` for another one),
+keeping any line it does not set, so `.env.example` works as a starting point too.
+
+### Windows installer
+
+Each release has two Windows downloads:
+- `sc-bridge-<version>-windows-x86_64-setup.exe`, the installer. It asks for the MQTT broker
+  and the game telemetry passphrase, tests the broker, then installs the bridge as a Windows
+  service (below) that starts with Windows. Run it again to update; it keeps your settings
+  unless you choose to change them. The Start menu gets "Configure SC Telemetry Bridge" (change
+  the settings later), a shortcut to the logs, and the uninstaller. Uninstalling asks whether to
+  delete the settings and logs too. The installer is not code-signed, so Windows SmartScreen
+  warns about it the first time: "More info", then "Run anyway".
+- `sc-bridge-<version>-windows-x86_64-portable.zip`, the bare `sc-bridge.exe` for running it
+  yourself from a console (`sc-bridge setup`, then `sc-bridge run`), or installing the service
+  by hand.
+
 ### Windows service
 
-To run the bridge in the background from boot, without a console window, open an
-**administrator** prompt in the folder holding `sc-bridge.exe` and your `.env`, then run:
+The installer does this for you. By hand, to run the bridge in the background from boot,
+without a console window, open an **administrator** prompt in the folder holding
+`sc-bridge.exe` and your `.env`, then run:
 
 ```
 sc-bridge.exe service install
 ```
 
-This command:
-- copies the executable and the `.env` to `%ProgramData%\sc-bridge`;
+or `sc-bridge.exe setup --service` to answer the setup's questions first. This command:
+- copies the executable and the `.env` to `%ProgramData%\sc-bridge`, a folder only
+  administrators can change;
 - restricts that `.env` to the service account and administrators, because it holds the
   passphrase and the broker password;
 - registers the service `sc-bridge` ("Star Citizen Telemetry Bridge"), which starts
@@ -96,7 +118,8 @@ This command:
 The bridge waits for the game: `sc/bridge/status` shows `game_offline` until you launch it.
 
 - Logs: `%ProgramData%\sc-bridge\logs\sc-bridge.<date>.log`, kept 7 days.
-- Changing settings: edit `%ProgramData%\sc-bridge\.env` (as administrator), then restart the
+- Changing settings: `sc-bridge.exe setup --service` from an administrator prompt (it restarts
+  the service), or edit `%ProgramData%\sc-bridge\.env` as administrator and restart the
   service (`sc stop sc-bridge` and `sc start sc-bridge`, or `services.msc`).
 - Upgrading: run `service install` again from the new version's folder. It stops the service,
   replaces the executable, keeps the `.env`, and starts the service again.

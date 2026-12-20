@@ -34,10 +34,11 @@ pub const SERVICE_NAME: &str = "sc-bridge";
 const DISPLAY_NAME: &str = "Star Citizen Telemetry Bridge";
 const DESCRIPTION: &str = "Publishes Star Citizen game telemetry to MQTT (sc-telemetry-bridge).";
 const ACCOUNT: &str = r"NT AUTHORITY\LocalService";
-/// Well-known SIDs for `icacls`: LocalService, LocalSystem, Administrators.
+/// Well-known SIDs for `icacls`: LocalService, LocalSystem, Administrators, Users.
 const LOCAL_SERVICE_SID: &str = "*S-1-5-19";
 const SYSTEM_SID: &str = "*S-1-5-18";
 const ADMINISTRATORS_SID: &str = "*S-1-5-32-544";
+const USERS_SID: &str = "*S-1-5-32-545";
 const SERVICE_TYPE: ServiceType = ServiceType::OWN_PROCESS;
 const EXE_NAME: &str = "sc-bridge.exe";
 
@@ -82,15 +83,64 @@ fn icacls(path: &Path, args: &[&str]) -> io::Result<()> {
     }
 }
 
-/// Prepares `%ProgramData%\sc-bridge` and returns the path of the executable copy.
-fn prepare_home() -> io::Result<PathBuf> {
+/// Creates `%ProgramData%\sc-bridge` and `logs\`, and locks the folder down.
+///
+/// `%ProgramData%` lets every user create files in a new folder, so a user could plant a DLL
+/// next to the service's executable. The folder gets its own ACL instead: administrators and
+/// SYSTEM change it, the service and users only read it (users can read the logs). The service
+/// may also write `logs\`.
+///
+/// # Errors
+///
+/// Fails when a folder cannot be created or `icacls` fails (no administrator rights).
+pub fn secure_home() -> io::Result<()> {
     let home = home();
     let logs = log_dir();
     fs::create_dir_all(&logs)?;
     icacls(
+        &home,
+        &[
+            "/inheritance:r",
+            "/grant:r",
+            &format!("{SYSTEM_SID}:(OI)(CI)F"),
+            &format!("{ADMINISTRATORS_SID}:(OI)(CI)F"),
+            &format!("{LOCAL_SERVICE_SID}:(OI)(CI)RX"),
+            &format!("{USERS_SID}:(OI)(CI)RX"),
+        ],
+    )?;
+    icacls(
         &logs,
         &["/grant", &format!("{LOCAL_SERVICE_SID}:(OI)(CI)M")],
-    )?;
+    )
+}
+
+/// Restricts a `.env` to the service account (read) and administrators: it holds the
+/// passphrase and the broker password. Creates the file, empty, if it does not exist, so that
+/// content written afterwards is never readable by others.
+///
+/// # Errors
+///
+/// Fails when the file cannot be created or `icacls` fails.
+pub fn protect_env(env: &Path) -> io::Result<()> {
+    if !env.exists() {
+        fs::write(env, "")?;
+    }
+    icacls(
+        env,
+        &[
+            "/inheritance:r",
+            "/grant:r",
+            &format!("{LOCAL_SERVICE_SID}:R"),
+            &format!("{SYSTEM_SID}:F"),
+            &format!("{ADMINISTRATORS_SID}:F"),
+        ],
+    )
+}
+
+/// Prepares `%ProgramData%\sc-bridge` and returns the path of the executable copy.
+fn prepare_home() -> io::Result<PathBuf> {
+    secure_home()?;
+    let home = home();
 
     let exe = home.join(EXE_NAME);
     let current = std::env::current_exe()?;
@@ -100,7 +150,8 @@ fn prepare_home() -> io::Result<PathBuf> {
     }
 
     let env = home.join(".env");
-    if env.exists() {
+    let has_settings = fs::metadata(&env).is_ok_and(|m| m.len() > 0);
+    if has_settings {
         tracing::info!(path = %env.display(), "keeping the existing .env");
     } else {
         let source = [
@@ -109,26 +160,20 @@ fn prepare_home() -> io::Result<PathBuf> {
         ]
         .into_iter()
         .flatten()
-        .find(|p| p.is_file());
+        .find(|p| p.is_file() && !same_file(p, &env));
+        protect_env(&env)?;
         if let Some(source) = source {
-            fs::copy(&source, &env)?;
+            fs::write(&env, fs::read(&source)?)?;
             tracing::info!(from = %source.display(), to = %env.display(), "copied .env");
         } else {
             fs::write(&env, include_str!("../.env.example"))?;
-            tracing::warn!(path = %env.display(), "no .env found: wrote the example, edit it");
+            tracing::warn!(
+                path = %env.display(),
+                "no .env found: wrote the example; run `sc-bridge setup --service`"
+            );
         }
     }
-    // Secrets inside: only the service account and administrators may read it.
-    icacls(
-        &env,
-        &[
-            "/inheritance:r",
-            "/grant:r",
-            &format!("{LOCAL_SERVICE_SID}:R"),
-            &format!("{SYSTEM_SID}:F"),
-            &format!("{ADMINISTRATORS_SID}:F"),
-        ],
-    )?;
+    protect_env(&env)?;
     Ok(exe)
 }
 

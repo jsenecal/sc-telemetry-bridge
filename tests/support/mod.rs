@@ -22,7 +22,13 @@ pub fn free_port() -> u16 {
 
 /// Starts an anonymous rumqttd broker on a free loopback port, in its own thread.
 pub fn start_broker() -> SocketAddr {
+    start_broker_with_auth(None)
+}
+
+/// Starts a rumqttd broker that accepts only this username and password, if given.
+pub fn start_broker_with_auth(auth: Option<(&str, &str)>) -> SocketAddr {
     let addr: SocketAddr = format!("127.0.0.1:{}", free_port()).parse().unwrap();
+    let auth = auth.map(|(user, pass)| serde_json::json!({ user: pass }));
     let config: rumqttd::Config = serde_json::from_value(serde_json::json!({
         "id": 0,
         "router": {
@@ -41,7 +47,8 @@ pub fn start_broker() -> SocketAddr {
                     "connection_timeout_ms": 60000,
                     "max_payload_size": 65536,
                     "max_inflight_count": 500,
-                    "dynamic_filters": true
+                    "dynamic_filters": true,
+                    "auth": auth
                 }
             }
         }
