@@ -316,10 +316,12 @@ fn write(env: &Path, answers: &Answers, protect: bool) -> Result<(), Error> {
 
 fn access_hint(env: &Path, error: &io::Error) -> Error {
     if error.kind() == io::ErrorKind::PermissionDenied {
-        error_at(
-            env,
-            "permission denied; run setup from an administrator prompt",
-        )
+        let hint = if cfg!(windows) {
+            "permission denied; run setup from an administrator prompt"
+        } else {
+            "permission denied; run setup as a user who can write it"
+        };
+        error_at(env, hint)
     } else {
         error_at(env, &error.to_string())
     }
@@ -410,6 +412,15 @@ async fn setup(args: &SetupArgs) -> Result<(), Error> {
     #[cfg(not(windows))]
     let service = false;
     let env = args.env.clone().unwrap_or_else(|| default_env(service));
+    // The service's .env is admin-only: without the rights, stop before asking anything
+    // rather than offering blank answers and failing at the end.
+    if !args.test_only && env.exists() {
+        fs::OpenOptions::new()
+            .read(true)
+            .append(true)
+            .open(&env)
+            .map_err(|e| access_hint(&env, &e))?;
+    }
     let current = current_values(&env);
 
     let answers = if args.unattended {
