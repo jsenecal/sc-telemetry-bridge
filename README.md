@@ -79,8 +79,9 @@ MQTT topics: `sc/state/<field_id>` for each field of the SDK's field catalog (sh
 qt_eta, oxygen, ...), `sc/alert/<field_id>` for fields with warning limits, `sc/bridge/status`,
 `sc/actions`, `sc/events`. The full contract is in `PLAN.md` section 4. Home Assistant picks
 everything up through MQTT discovery as one "Star Citizen" device; `docs/home-assistant.md`
-lists the entities and has example automations (lamp red on shield failure, blue during quantum
-travel, ...).
+lists the entities and has example automations: the room dims to starlight during a quantum
+jump, an LED strip bleeds red with hull damage and strobes on a missile lock, amber work lights
+while mining, a do-not-disturb mode while in game, and hours played per day.
 
 Touch displays for the cockpit (Guition ESP32-P4 panels, 4.3" to 10.1", ESPHome and LVGL)
 live in their own repo: [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays).

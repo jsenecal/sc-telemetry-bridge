@@ -48,73 +48,98 @@ deliberate player input (a physical or touch button).
 
 ## Example automations
 
-The examples use `light.desk_lamp`; replace it with your own light. Each one saves the lamp's
-state in a scene first and restores it afterwards, so the lamp returns to what it was.
+The examples use `light.office` (the room) and `light.desk_strip` (an LED strip, e.g. WLED);
+replace them with your own. They only read telemetry: none of them sends anything to the game.
 
-### Shields failing: red
+### Quantum jump: the room holds its breath
 
-```yaml
-alias: "Star Citizen: shields failing"
-mode: single
-triggers:
-  - trigger: state
-    entity_id: sensor.sc_ann_shld
-    to: [MAJOR_FLASHING, MAJOR_ON]
-actions:
-  - action: scene.create
-    data:
-      scene_id: sc_before_shields
-      snapshot_entities: [light.desk_lamp]
-  - action: light.turn_on
-    target:
-      entity_id: light.desk_lamp
-    data:
-      color_name: red
-      brightness_pct: 100
-  - wait_for_trigger:
-      - trigger: state
-        entity_id: sensor.sc_ann_shld
-        not_to: [MAJOR_FLASHING, MAJOR_ON]
-    timeout: "00:10:00"
-  - action: scene.turn_on
-    target:
-      entity_id: scene.sc_before_shields
-```
-
-### Quantum travel: blue while traveling
+The lights dim while the drive spools, drop to a faint starlight during the jump and come back
+on arrival. One automation follows every state change, so an aborted jump restores the room too.
 
 ```yaml
-alias: "Star Citizen: quantum travel"
-mode: single
+alias: "Star Citizen: quantum jump"
+mode: queued
 triggers:
   - trigger: state
     entity_id: sensor.sc_qt_state
-    to: TRAVELING
 actions:
-  - action: scene.create
-    data:
-      scene_id: sc_before_quantum
-      snapshot_entities: [light.desk_lamp]
-  - action: light.turn_on
-    target:
-      entity_id: light.desk_lamp
-    data:
-      rgb_color: [40, 90, 255]
-      brightness_pct: 60
-      transition: 2
-  - wait_for_trigger:
-      - trigger: state
-        entity_id: sensor.sc_qt_state
-        not_to: TRAVELING
-    timeout: "01:00:00"
-  - action: scene.turn_on
-    target:
-      entity_id: scene.sc_before_quantum
-    data:
-      transition: 2
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.to_state.state == 'ALIGNING' and trigger.from_state.state not in ['ALIGNING', 'TRAVELING', 'COOLDOWN'] }}"
+        sequence:
+          - action: scene.create
+            data:
+              scene_id: sc_before_jump
+              snapshot_entities: [light.office, light.desk_strip]
+          - action: light.turn_on
+            target:
+              entity_id: [light.office, light.desk_strip]
+            data:
+              brightness_pct: 30
+              transition: 5
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.to_state.state == 'TRAVELING' }}"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: light.office
+            data:
+              transition: 1
+          - action: light.turn_on
+            target:
+              entity_id: light.desk_strip
+            data:
+              rgb_color: [170, 190, 255]
+              brightness_pct: 6
+              transition: 1
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.from_state.state in ['ALIGNING', 'TRAVELING', 'COOLDOWN'] and trigger.to_state.state not in ['ALIGNING', 'TRAVELING', 'COOLDOWN'] }}"
+        sequence:
+          - action: scene.turn_on
+            target:
+              entity_id: scene.sc_before_jump
+            data:
+              transition: 4
 ```
 
-### Incoming missile: flash
+### Hull damage: the strip bleeds red
+
+The strip follows the hull: warm white when it's whole, a deeper red as it's lost. Leaving the
+seat (the hull becomes *unknown*) hands the strip back to the gaming scene.
+
+```yaml
+alias: "Star Citizen: hull damage"
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: sensor.sc_hull
+actions:
+  - if:
+      - condition: numeric_state
+        entity_id: sensor.sc_hull
+        below: 95
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: light.desk_strip
+        data:
+          rgb_color: >
+            {% set h = states('sensor.sc_hull') | float(100) / 100 %}
+            [255, {{ (40 + 140 * h) | int }}, {{ (120 * h) | int }}]
+          brightness_pct: 80
+          transition: 1
+    else:
+      - action: scene.turn_on
+        target:
+          entity_id: scene.gaming
+```
+
+### Missile lock: strobe
+
+The strip runs a strobe effect while the missile warning is lit, then goes back to what it was.
 
 ```yaml
 alias: "Star Citizen: missile warning"
@@ -122,33 +147,85 @@ mode: single
 triggers:
   - trigger: state
     entity_id: sensor.sc_ann_misl
-    to: [MAJOR_FLASHING, MAJOR_ON, MINOR_FLASHING, MINOR_ON]
+    to: [MAJOR_FLASHING, MAJOR_ON]
 actions:
+  - action: scene.create
+    data:
+      scene_id: sc_before_missile
+      snapshot_entities: [light.desk_strip]
   - action: light.turn_on
     target:
-      entity_id: light.desk_lamp
+      entity_id: light.desk_strip
     data:
-      color_name: orange
-      flash: short
+      effect: Strobe Mega
+      rgb_color: [255, 60, 0]
+  - wait_for_trigger:
+      - trigger: state
+        entity_id: sensor.sc_ann_misl
+        not_to: [MAJOR_FLASHING, MAJOR_ON]
+    timeout: "00:02:00"
+  - action: scene.turn_on
+    target:
+      entity_id: scene.sc_before_missile
 ```
 
-### Oxygen or health critical: phone notification
+### Mining: work lights
+
+Amber light on the desk while the seat is in mining mode.
 
 ```yaml
-alias: "Star Citizen: vitals critical"
-mode: single
+alias: "Star Citizen: mining"
+mode: restart
 triggers:
   - trigger: state
-    entity_id: [sensor.sc_oxygen_alert, sensor.sc_health_alert]
-    to: critical
+    entity_id: sensor.sc_operator_mode
+    to: MINING
+    id: start
+  - trigger: state
+    entity_id: sensor.sc_operator_mode
+    from: MINING
+    id: stop
+actions:
+  - if:
+      - condition: trigger
+        id: start
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: light.desk_strip
+        data:
+          rgb_color: [255, 140, 20]
+          brightness_pct: 100
+          transition: 2
+    else:
+      - action: scene.turn_on
+        target:
+          entity_id: scene.gaming
+        data:
+          transition: 2
+```
+
+### Dehydrated: a nudge for the pilot too
+
+```yaml
+alias: "Star Citizen: thirsty"
+mode: single
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.sc_thirst
+    below: 15
 actions:
   - action: notify.notify
     data:
       title: Star Citizen
-      message: "{{ trigger.to_state.name }} is critical"
+      message: "Your character is dehydrated. Grab a glass of water yourself while you're at it."
 ```
 
-### Game session: a gaming scene
+### In the verse: do not disturb
+
+While the game is in a session: the gaming scene, the robot vacuum goes back to its dock, and a
+`input_boolean.do_not_disturb` other automations can check (doorbell chime, notifications).
+A minute after the game or the bridge goes away, the evening scene comes back.
 
 ```yaml
 alias: "Star Citizen: in the verse"
@@ -172,13 +249,38 @@ actions:
           - action: scene.turn_on
             target:
               entity_id: scene.gaming
+          - action: vacuum.return_to_base
+            target:
+              entity_id: vacuum.robot
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.do_not_disturb
       - conditions:
           - condition: trigger
             id: stop
         sequence:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.do_not_disturb
           - action: scene.turn_on
             target:
               entity_id: scene.evening
+```
+
+### Time in the verse
+
+Not an automation: a `history_stats` sensor in `configuration.yaml` counts the hours played today,
+for a dashboard or a weekly graph.
+
+```yaml
+sensor:
+  - platform: history_stats
+    name: Star Citizen today
+    entity_id: sensor.sc_game_state
+    state: IN_GAME
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
 ```
 
 ## Dashboard
