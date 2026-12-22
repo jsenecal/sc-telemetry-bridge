@@ -2,7 +2,7 @@
 //! Home Assistant can be tried without Star Citizen.
 //!
 //! One lap lasts [`LAP_SECS`]: on foot in a hangar, boarding and powering up, take-off, climb
-//! out in NAV mode, a quantum jump, a fight (hits, shield faces, a missile, hull damage, boost),
+//! out in NAV mode, a quantum jump, mining a rock, a fight (hits, shield faces, a missile, hull damage, boost),
 //! landing, power-down, a drive in a ground vehicle, and on foot again. The mock streams a whole
 //! [`LAPS_PER_STREAM`] laps on one stream and then ends it; the bridge reconnects and it starts
 //! over, so the game status blips once an hour.
@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use sc_telemetry_mock::{AfterFrames, MockServer};
 use sc_telemetry_proto::v1::{
-    ActorEnvironment, ActorFrame, ActorLocation, ActorLocomotionState, ActorState, ActorVitals,
-    Availability, Countermeasures, FrameHeader, GameFrame, GameState, Gauge, LocationName,
-    QuantumTravelState, TelemetryStreamResponse, VehicleAnnunciator,
+    ActorEnvironment, ActorFrame, ActorLocation, ActorLocomotionState, ActorOperatorMode,
+    ActorState, ActorVitals, Availability, Countermeasures, FrameHeader, GameFrame, GameState,
+    Gauge, LocationName, QuantumTravelState, TelemetryStreamResponse, VehicleAnnunciator,
     VehicleComponentDeploymentState, VehicleDoorState, VehicleFlight, VehicleFlightInstruments,
     VehicleFlightSettings, VehicleFlightState, VehicleFrame, VehicleMasterMode,
     VehicleMasterModeState, VehiclePowerState, VehicleQuantumTravel, VehicleShields, VehicleState,
@@ -153,7 +153,7 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
     // Where the player is.
     let loc = if t < 45.0 {
         location(&["Stanton", "ArcCorp", "Area18"], "ArcCorp", t < 40.0)
-    } else if t < 96.0 {
+    } else if t < 82.0 {
         location(&["Stanton", "ArcCorp"], "ArcCorp", false)
     } else if t < 130.0 {
         location(&["Stanton", "Crusader"], "Crusader Industries", false)
@@ -178,7 +178,15 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
             // The game sends blood oxygen as 0..1; the catalog publishes it as a percentage.
             oxygen: Some(gauge(1.0, 1.0)),
             hunger: Some(gauge(ramp(t, 0.0, LAP_SECS, 82.0, 76.0), 100.0)),
-            thirst: Some(gauge(ramp(t, 0.0, LAP_SECS, 74.0, 66.0), 100.0)),
+            // Thirsty in the hangar (orange from 3 s, red from 14 s) until a drink at 18 s.
+            thirst: Some(gauge(
+                if t < 18.0 {
+                    ramp(t, 0.0, 18.0, 34.0, 10.0)
+                } else {
+                    ramp(t, 18.0, LAP_SECS, 74.0, 66.0)
+                },
+                100.0,
+            )),
             body_temperature: Some(gauge(36.8, 45.0)),
             heart_rate: if (100.0..125.0).contains(&t) {
                 128.0
@@ -203,7 +211,7 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
                 "Pilot".into()
             },
             uec_balance: if t < 145.0 { 125_400 } else { 131_900 },
-            operator_mode: None,
+            operator_mode: operator_mode(t),
             location: Some(loc),
             tracked_contract: None,
             crime_stat: 0,
@@ -246,7 +254,28 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
     }
 }
 
-/// The Cutlass's guns and countermeasures: powered from 95 s to 130 s, a missile dodged with
+/// The seat's operator mode: idle while the ship is cold, quantum navigation from aligning to
+/// cooldown, mining a rock after the jump, combat in the fight, flight otherwise. The Ursa is
+/// driven in flight mode; on foot there is no seat.
+fn operator_mode(t: f32) -> Option<i32> {
+    use ActorOperatorMode as M;
+    let mode = if !(20.0..170.0).contains(&t) {
+        return None;
+    } else if t < 24.0 || (146.0..150.0).contains(&t) {
+        M::Inactive
+    } else if (65.0..85.0).contains(&t) {
+        M::QuantumNavigation
+    } else if (85.0..100.0).contains(&t) {
+        M::Mining
+    } else if (100.0..125.0).contains(&t) {
+        M::Combat
+    } else {
+        M::Flight
+    };
+    Some(mode as i32)
+}
+
+/// The Cutlass's guns and countermeasures: powered from 98 s to 130 s, a missile dodged with
 /// decoys and noise at 110 s.
 fn weapons(t: f32) -> WeaponsFrame {
     let powered = (95.0..130.0).contains(&t);
@@ -283,11 +312,11 @@ fn ship(t: f32) -> VehicleState {
     let powered = (24.0..146.0).contains(&t);
     let landed = t < 32.0 || t >= 145.0;
     let combat = (100.0..125.0).contains(&t);
-    let qt_state = if t < 65.0 || t >= 104.0 {
+    let qt_state = if t < 65.0 || t >= 85.0 {
         QuantumTravelState::Idle
     } else if t < 73.0 {
         QuantumTravelState::Aligning
-    } else if t < 96.0 {
+    } else if t < 82.0 {
         QuantumTravelState::Traveling
     } else {
         QuantumTravelState::Cooldown
@@ -301,9 +330,12 @@ fn ship(t: f32) -> VehicleState {
         ramp(t, 50.0, 62.0, 150.0, 1_150.0)
     } else if t < 73.0 {
         ramp(t, 65.0, 72.0, 1_150.0, 200.0)
-    } else if t < 96.0 {
+    } else if t < 82.0 {
         // Quantum travel: about 0.2 c.
         60_000_000.0
+    } else if t < 100.0 {
+        // Arrived, then creeping along a rock while mining.
+        ramp(t, 82.0, 86.0, 400.0, 4.0)
     } else if t < 125.0 {
         if (112.0..118.0).contains(&t) {
             310.0
@@ -318,7 +350,7 @@ fn ship(t: f32) -> VehicleState {
     } else if t < 65.0 {
         ramp(t, 32.0, 65.0, 310.0, 80_000.0)
     } else if t < 125.0 {
-        ramp(t, 96.0, 125.0, 120_000.0, 30_000.0).max(30_000.0)
+        ramp(t, 82.0, 125.0, 120_000.0, 30_000.0).max(30_000.0)
     } else {
         ramp(t, 125.0, 145.0, 30_000.0, 120.0)
     };
@@ -427,12 +459,20 @@ fn ship(t: f32) -> VehicleState {
                 ifcs_wind_compensation: Some(on(true)),
                 ifcs_command_behaviour: Some(on(false)),
                 flight_light_amplification: false,
-                ..VehicleFlightSettings::default()
+                // HUD hints: labels while powered, the advanced NAV HUD in NAV, course
+                // prediction while flying in SCM, the advanced SCM HUD and the boost options in
+                // the fight.
+                advanced_hud_labels: powered,
+                advanced_hud_enabled_nav: (50.0..85.0).contains(&t),
+                course_prediction: (32.0..50.0).contains(&t) || (100.0..140.0).contains(&t),
+                advanced_hud_enabled_scm: combat,
+                ifcs_spacebreak_enables_boost: combat,
+                ifcs_g_safe_disabled_by_boost: (112.0..118.0).contains(&t),
             }),
             instruments: Some(VehicleFlightInstruments {
                 speed,
                 hydrogen_fuel: ramp(t, 32.0, 145.0, 0.96, 0.58),
-                quantum_fuel: Some(ramp(t, 73.0, 96.0, 0.92, 0.71)),
+                quantum_fuel: Some(ramp(t, 73.0, 82.0, 0.92, 0.71)),
                 g_meter: Some(gauge(
                     if (112.0..118.0).contains(&t) {
                         4.6
@@ -475,7 +515,7 @@ fn ship(t: f32) -> VehicleState {
         power: Some(VehiclePowerState {
             powerplants: powered,
             engines: powered,
-            weapons: powered && (95.0..130.0).contains(&t),
+            weapons: powered && (98.0..130.0).contains(&t),
             coolers: powered,
             life_support: powered,
             gravity_generators: powered,
@@ -495,7 +535,7 @@ fn ship(t: f32) -> VehicleState {
             0.82
         }),
         master_mode: Some(VehicleMasterModeState {
-            mode: if (50.0..100.0).contains(&t) {
+            mode: if (50.0..85.0).contains(&t) {
                 VehicleMasterMode::Navigation
             } else {
                 VehicleMasterMode::Scm
@@ -505,17 +545,17 @@ fn ship(t: f32) -> VehicleState {
         quantum_travel: Some(VehicleQuantumTravel {
             state: qt_state as i32,
             spool_ratio: ramp(t, 65.0, 70.0, 0.0, 1.0)
-                * f32::from(u8::from((65.0..96.0).contains(&t))),
+                * f32::from(u8::from((65.0..82.0).contains(&t))),
             calibration_ratio: ramp(t, 66.0, 73.0, 0.0, 1.0)
-                * f32::from(u8::from((65.0..96.0).contains(&t))),
-            destination: (60.0..100.0).contains(&t).then(|| LocationName {
+                * f32::from(u8::from((65.0..82.0).contains(&t))),
+            destination: (60.0..85.0).contains(&t).then(|| LocationName {
                 id: "crusader".into(),
                 display_name: "Crusader".into(),
             }),
-            eta_seconds: (73.0..96.0).contains(&t).then_some(96.0 - t),
-            remaining_distance_m: (65.0..96.0)
+            eta_seconds: (73.0..82.0).contains(&t).then_some(82.0 - t),
+            remaining_distance_m: (65.0..82.0)
                 .contains(&t)
-                .then(|| f64::from(ramp(t, 73.0, 96.0, 1.0, 0.0)) * 18.6e9),
+                .then(|| f64::from(ramp(t, 73.0, 82.0, 1.0, 0.0)) * 18.6e9),
         }),
     }
 }
@@ -609,6 +649,8 @@ mod tests {
         assert_eq!(foot["sc/state/oxygen"], "100");
         assert_eq!(foot["sc/state/pressure"], "1013");
         assert_eq!(foot["sc/state/wpn_total_count"], "none");
+        assert_eq!(foot["sc/state/operator_mode"], "none");
+        assert_eq!(at(16.0)["sc/state/thirst"], "12.7");
 
         let climb = at(55.0);
         assert_eq!(climb["sc/state/veh_name"], "Cutlass Black");
@@ -617,6 +659,14 @@ mod tests {
         let jump = at(80.0);
         assert_eq!(jump["sc/state/qt_state"], "TRAVELING");
         assert_eq!(jump["sc/state/qt_dest"], "Crusader");
+        assert_eq!(jump["sc/state/operator_mode"], "QUANTUM_NAVIGATION");
+        assert_eq!(jump["sc/state/hud_adv_nav"], "ON");
+
+        let mine = at(92.0);
+        assert_eq!(mine["sc/state/operator_mode"], "MINING");
+        assert_eq!(mine["sc/state/qt_state"], "IDLE");
+        assert_eq!(mine["sc/state/master_mode"], "SCM");
+        assert_eq!(climb["sc/state/operator_mode"], "FLIGHT");
 
         let fight = at(111.0);
         assert_eq!(fight["sc/state/ann_hit"], "MAJOR_FLASHING");
@@ -626,6 +676,9 @@ mod tests {
         assert_eq!(fight["sc/state/wpn_decoys"], "18");
         assert_eq!(fight["sc/state/wpn_noise"], "5");
         assert_eq!(fight["sc/state/wpn_preset_name"], "All Weapons");
+        assert_eq!(fight["sc/state/operator_mode"], "COMBAT");
+        assert_eq!(fight["sc/state/course_prediction"], "ON");
+        assert_eq!(at(117.0)["sc/state/boost_critical"], "ON");
         assert_eq!(climb["sc/state/wpn_ready_count"], "0");
 
         let drive = at(158.0);

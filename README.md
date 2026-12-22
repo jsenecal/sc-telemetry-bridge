@@ -87,9 +87,9 @@ live in their own repo: [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-d
 
 `sc-bridge demo` plays a scripted lap through the SDK's mock game server and publishes it like
 the real game would, so displays and Home Assistant can be tried without Star Citizen. One lap
-takes 3 minutes and repeats: on foot in an Area18 hangar, boarding and powering up a Cutlass,
+takes 3 minutes and repeats: on foot and thirsty in an Area18 hangar, boarding and powering up a Cutlass,
 take-off (gear up, armistice ends), climb out in NAV mode, a quantum jump to Crusader (spool,
-calibration, distance, ETA, quantum fuel), a fight (hits, shield faces dropping, a missile, hull
+calibration, distance, ETA, quantum fuel), mining a rock, a fight (hits, shield faces dropping, a missile, hull
 damage, boost), landing at Orison (proximity, gear down), power-down, a short drive in an Ursa
 and on foot again. It uses the broker settings of `.env`, so point it at a test broker or base
 topic (`--base-topic demo`) if real displays should not see it. Buttons work against the mock:
