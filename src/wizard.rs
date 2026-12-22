@@ -329,6 +329,64 @@ fn error_at(env: &Path, message: &str) -> Error {
     error(format!("{}: {message}", env.display()))
 }
 
+/// The editor for the `.env`: Notepad on Windows; `$VISUAL`, `$EDITOR`, then nano or vi
+/// elsewhere.
+fn editor() -> Option<String> {
+    if cfg!(windows) {
+        return Some("notepad.exe".into());
+    }
+    ["VISUAL", "EDITOR"]
+        .iter()
+        .find_map(|var| std::env::var(var).ok().filter(|v| !v.trim().is_empty()))
+        .or_else(|| {
+            ["nano", "vi"]
+                .iter()
+                .find(|e| {
+                    std::process::Command::new("sh")
+                        .args(["-c", &format!("command -v {e}")])
+                        .stdout(std::process::Stdio::null())
+                        .status()
+                        .is_ok_and(|s| s.success())
+                })
+                .map(|e| (*e).to_owned())
+        })
+}
+
+/// Offers to open the `.env` for the settings the setup does not ask about (published fields,
+/// refresh rate, Home Assistant discovery, log folder...), and waits for the editor to close.
+fn offer_editor(env: &Path) -> Result<(), Error> {
+    let open = Confirm::new()
+        .with_prompt(
+            "Open the .env to change other settings (fields, refresh rate, Home Assistant \
+             discovery, ...)?",
+        )
+        .default(false)
+        .interact()
+        .map_err(prompt_error)?;
+    if !open {
+        return Ok(());
+    }
+    let Some(editor) = editor() else {
+        println!("No editor found; edit {} by hand.", env.display());
+        return Ok(());
+    };
+    // $EDITOR may carry arguments ("code --wait").
+    let mut parts = editor.split_whitespace();
+    let program = parts.next().unwrap_or("notepad.exe");
+    let status = std::process::Command::new(program)
+        .args(parts)
+        .arg(env)
+        .status();
+    match status {
+        Ok(_) => println!("Closed the editor."),
+        Err(e) => println!(
+            "Cannot start {program}: {e}; edit {} by hand.",
+            env.display()
+        ),
+    }
+    Ok(())
+}
+
 fn pause() {
     println!("\nPress Enter to close.");
     let mut line = String::new();
@@ -409,6 +467,9 @@ async fn setup(args: &SetupArgs) -> Result<(), Error> {
     }
     write(&env, &answers, service)?;
     println!("Saved {}", env.display());
+    if !args.unattended {
+        offer_editor(&env)?;
+    }
 
     #[cfg(windows)]
     if service {

@@ -85,7 +85,10 @@ Touch displays for the cockpit (Guition ESP32-P4 panels, 4.3" to 10.1", ESPHome 
 live in their own repo: [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays).
 
 `sc-bridge setup` writes the `.env` next to the executable (`--env <path>` for another one),
-keeping any line it does not set, so `.env.example` works as a starting point too.
+keeping any line it does not set, so `.env.example` works as a starting point too. At the end it
+offers to open the `.env` (Notepad on Windows, `$VISUAL` / `$EDITOR` elsewhere) for the settings
+it does not ask about: published fields, refresh rate, Home Assistant discovery (on by default),
+log folder. With `--service`, the service starts after the editor closes, with your edits.
 
 ### Windows installer
 
