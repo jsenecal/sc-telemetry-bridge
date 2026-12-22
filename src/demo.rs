@@ -12,11 +12,13 @@ use std::time::Duration;
 use sc_telemetry_mock::{AfterFrames, MockServer};
 use sc_telemetry_proto::v1::{
     ActorEnvironment, ActorFrame, ActorLocation, ActorLocomotionState, ActorState, ActorVitals,
-    Availability, FrameHeader, GameFrame, GameState, Gauge, LocationName, QuantumTravelState,
-    TelemetryStreamResponse, VehicleAnnunciator, VehicleComponentDeploymentState, VehicleDoorState,
-    VehicleFlight, VehicleFlightInstruments, VehicleFlightSettings, VehicleFlightState,
-    VehicleFrame, VehicleMasterMode, VehicleMasterModeState, VehiclePowerState,
-    VehicleQuantumTravel, VehicleShields, VehicleState, VehicleThrusterBoost, VehicleType,
+    Availability, Countermeasures, FrameHeader, GameFrame, GameState, Gauge, LocationName,
+    QuantumTravelState, TelemetryStreamResponse, VehicleAnnunciator,
+    VehicleComponentDeploymentState, VehicleDoorState, VehicleFlight, VehicleFlightInstruments,
+    VehicleFlightSettings, VehicleFlightState, VehicleFrame, VehicleMasterMode,
+    VehicleMasterModeState, VehiclePowerState, VehicleQuantumTravel, VehicleShields, VehicleState,
+    VehicleThrusterBoost, VehicleType, WeaponState, WeaponsFrame,
+    countermeasures::CountermeasureType,
     vehicle_annunciator::AnnunciatorState,
     vehicle_door_state::{DoorLockState, DoorOpenState},
 };
@@ -173,7 +175,8 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
                 },
                 100.0,
             )),
-            oxygen: Some(gauge(100.0, 100.0)),
+            // The game sends blood oxygen as 0..1; the catalog publishes it as a percentage.
+            oxygen: Some(gauge(1.0, 1.0)),
             hunger: Some(gauge(ramp(t, 0.0, LAP_SECS, 82.0, 76.0), 100.0)),
             thirst: Some(gauge(ramp(t, 0.0, LAP_SECS, 74.0, 66.0), 100.0)),
             body_temperature: Some(gauge(36.8, 45.0)),
@@ -183,7 +186,8 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
                 72.0
             },
             gravity: if (50.0..130.0).contains(&t) { 0.0 } else { 1.0 },
-            pressure: 101.3,
+            // In atmospheres; the catalog publishes hPa.
+            pressure: 1.0,
             intoxication_level: 0,
         }),
         state: Some(ActorState {
@@ -230,6 +234,7 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
             game_time_unix_ms: 0,
         }),
         vehicle: vehicle.map(|state| VehicleFrame { state: Some(state) }),
+        weapons: in_ship.then(|| weapons(t)),
         actor: Some(actor),
         game: Some(GameFrame {
             state: GameState::InGame as i32,
@@ -238,6 +243,37 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
             debug: None,
         }),
         ..TelemetryStreamResponse::default()
+    }
+}
+
+/// The Cutlass's guns and countermeasures: powered from 95 s to 130 s, a missile dodged with
+/// decoys and noise at 110 s.
+fn weapons(t: f32) -> WeaponsFrame {
+    let powered = (95.0..130.0).contains(&t);
+    let gun = |name: &str| WeaponState {
+        name: name.into(),
+        is_powered: powered,
+        ready_to_fire: powered,
+        contained_in_preset: true,
+    };
+    let pod = |kind: CountermeasureType, amount: u32| Countermeasures {
+        r#type: kind as i32,
+        amount,
+    };
+    let dodged = t >= 110.0;
+    WeaponsFrame {
+        preset_name: "All Weapons".into(),
+        weapons: vec![
+            gun("CF-337 Panther Repeater"),
+            gun("CF-337 Panther Repeater"),
+            gun("CF-227 Badger Repeater"),
+            gun("CF-227 Badger Repeater"),
+        ],
+        countermeasures: vec![
+            pod(CountermeasureType::Decoy, if dodged { 18 } else { 24 }),
+            pod(CountermeasureType::Noise, if dodged { 5 } else { 6 }),
+        ],
+        ..WeaponsFrame::default()
     }
 }
 
@@ -570,6 +606,9 @@ mod tests {
         assert_eq!(foot["sc/state/locomotion"], "ON_FOOT");
         assert_eq!(foot["sc/state/armistice_zone"], "ON");
         assert_eq!(foot["sc/state/veh_name"], "none");
+        assert_eq!(foot["sc/state/oxygen"], "100");
+        assert_eq!(foot["sc/state/pressure"], "1013");
+        assert_eq!(foot["sc/state/wpn_total_count"], "none");
 
         let climb = at(55.0);
         assert_eq!(climb["sc/state/veh_name"], "Cutlass Black");
@@ -582,6 +621,12 @@ mod tests {
         let fight = at(111.0);
         assert_eq!(fight["sc/state/ann_hit"], "MAJOR_FLASHING");
         assert_eq!(fight["sc/state/ann_misl"], "MAJOR_FLASHING");
+        assert_eq!(fight["sc/state/wpn_ready_count"], "4");
+        assert_eq!(fight["sc/state/wpn_total_count"], "4");
+        assert_eq!(fight["sc/state/wpn_decoys"], "18");
+        assert_eq!(fight["sc/state/wpn_noise"], "5");
+        assert_eq!(fight["sc/state/wpn_preset_name"], "All Weapons");
+        assert_eq!(climb["sc/state/wpn_ready_count"], "0");
 
         let drive = at(158.0);
         assert_eq!(drive["sc/state/veh_type"], "GROUND");
