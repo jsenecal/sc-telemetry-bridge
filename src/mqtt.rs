@@ -96,6 +96,7 @@ async fn drive(mut eventloop: EventLoop, tx: mpsc::Sender<MqttEvent>, addr: Stri
     // When the current run of failed attempts began: only its first failure is logged above
     // debug, so a broker that stays down writes one line until it is back.
     let mut failing_since: Option<std::time::Instant> = None;
+    let mut ever_connected = false;
     loop {
         let event = match eventloop.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
@@ -109,6 +110,7 @@ async fn drive(mut eventloop: EventLoop, tx: mpsc::Sender<MqttEvent>, addr: Stri
                     tracing::info!(addr, "connected to MQTT broker");
                 }
                 backoff = MIN_BACKOFF;
+                ever_connected = true;
                 MqttEvent::Connected
             }
             Ok(Event::Incoming(Packet::Publish(publish))) => MqttEvent::Message {
@@ -126,10 +128,15 @@ async fn drive(mut eventloop: EventLoop, tx: mpsc::Sender<MqttEvent>, addr: Stri
                 let message = describe(&error);
                 if failing_since.is_none() {
                     failing_since = Some(std::time::Instant::now());
+                    let what = if ever_connected {
+                        "MQTT connection lost"
+                    } else {
+                        "cannot reach the MQTT broker"
+                    };
                     tracing::warn!(
                         addr,
                         error = message,
-                        "MQTT connection lost; retrying quietly (up to every 30 s), the next line is when it connects"
+                        "{what}; retrying quietly (up to every 30 s), the next line is when it connects"
                     );
                 } else {
                     tracing::debug!(addr, error = message, retry_in = ?backoff, "MQTT still unreachable");

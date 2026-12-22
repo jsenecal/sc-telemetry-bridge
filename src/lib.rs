@@ -8,6 +8,7 @@ pub mod alerts;
 pub mod bridge;
 pub mod commands;
 pub mod config;
+pub mod demo;
 pub mod discovery;
 pub mod dump;
 pub mod encode;

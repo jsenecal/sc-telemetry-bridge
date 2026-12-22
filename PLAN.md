@@ -198,6 +198,8 @@ Publishing rules:
    test, service install, Start menu "Configure", uninstall; releases carry it next to the
    portable zip. The service folder now has its own ACL (admins change, users read).
    [ ] Try the installer on the gaming PC.
+   `sc-bridge demo` (2026-12-22): a scripted 3-minute lap (foot, flight, quantum, combat,
+   landing, ground vehicle) from the SDK mock into MQTT, for trying displays without the game.
 8. [x] ESPHome displays for Guition's ESP32-P4 panels, now in their own repo,
    [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays) (split out 2026-12-19 with
    its history; it follows the contract in section 4): a complete HUD for the 10.1" JC8012P4A1 with flight, driving and

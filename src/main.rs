@@ -52,6 +52,9 @@ struct Cli {
 enum Command {
     /// Run the bridge: publish game telemetry to MQTT.
     Run(RunArgs),
+    /// Play a scripted lap (on foot, flight, quantum jump, fight, landing, drive) into MQTT,
+    /// without the game: for trying displays and Home Assistant.
+    Demo(RunArgs),
     /// Ask for the broker and the game passphrase, test the broker and write the `.env`.
     Setup(wizard::SetupArgs),
     /// Print decoded telemetry frames.
@@ -205,8 +208,17 @@ async fn run_bridge(
     args: RunArgs,
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), Error> {
+    let game = connect_game(game_args)?;
+    run_bridge_with(game, &game_args.game_addr, args, shutdown).await
+}
+
+async fn run_bridge_with(
+    mut game: Game,
+    game_addr: &str,
+    args: RunArgs,
+    shutdown: impl Future<Output = ()>,
+) -> Result<(), Error> {
     let RunArgs { mqtt, publish } = args;
-    let mut game = connect_game(game_args)?;
     let settings = MqttSettings {
         host: mqtt.mqtt_host,
         port: mqtt.mqtt_port,
@@ -220,7 +232,7 @@ async fn run_bridge(
         &parse_patterns(&publish.fields_exclude),
     );
     tracing::info!(
-        game = game_args.game_addr,
+        game = game_addr,
         broker = format!("{}:{}", settings.host, settings.port),
         base = settings.base,
         fields = fields.len(),
@@ -254,6 +266,24 @@ async fn run(cli: Cli) -> Result<(), Error> {
             run_bridge(&cli.game, args, shutdown).await
         }
         Command::Setup(args) => wizard::run(args).await,
+        Command::Demo(args) => {
+            let mock = sc_telemetry_bridge::demo::start().await;
+            let addr = mock.addr().to_string();
+            tracing::info!(
+                lap_secs = sc_telemetry_bridge::demo::LAP_SECS,
+                "demo: scripted laps from a mock game at {addr}; nothing reaches the real game"
+            );
+            let passphrase =
+                sc_telemetry_client::Passphrase::parse(sc_telemetry_bridge::demo::PASSPHRASE)?;
+            let game = Game::connect(&addr, passphrase);
+            let shutdown = async {
+                let _ = tokio::signal::ctrl_c().await;
+                tracing::info!("shutting down");
+            };
+            let result = run_bridge_with(game, &addr, args, shutdown).await;
+            mock.shutdown().await;
+            result
+        }
         #[cfg(windows)]
         Command::Service { action } => {
             let result = match action {

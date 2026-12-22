@@ -59,6 +59,7 @@ On Windows, the simplest is the installer (next section). By hand:
 ```
 sc-bridge setup             # asks for the broker and the passphrase, tests the broker, writes .env
 sc-bridge run               # the bridge: game telemetry -> MQTT (+ Home Assistant discovery)
+sc-bridge demo              # no game needed: a scripted 3-minute lap into MQTT (see below)
 sc-bridge actions           # list the actions the game lets us trigger
 sc-bridge actions --format markdown -o actions.md   # to a UTF-8 file (PowerShell's > writes UTF-16)
 sc-bridge dump -n 5         # print five decoded frames (--compact for one line each)
@@ -83,6 +84,16 @@ travel, ...).
 
 Touch displays for the cockpit (Guition ESP32-P4 panels, 4.3" to 10.1", ESPHome and LVGL)
 live in their own repo: [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-displays).
+
+`sc-bridge demo` plays a scripted lap through the SDK's mock game server and publishes it like
+the real game would, so displays and Home Assistant can be tried without Star Citizen. One lap
+takes 3 minutes and repeats: on foot in an Area18 hangar, boarding and powering up a Cutlass,
+take-off (gear up, armistice ends), climb out in NAV mode, a quantum jump to Crusader (spool,
+calibration, distance, ETA, quantum fuel), a fight (hits, shield faces dropping, a missile, hull
+damage, boost), landing at Orison (proximity, gear down), power-down, a short drive in an Ursa
+and on foot again. It uses the broker settings of `.env`, so point it at a test broker or base
+topic (`--base-topic demo`) if real displays should not see it. Buttons work against the mock:
+the bridge checks and sends them as usual, and nothing reaches a game.
 
 `sc-bridge setup` writes the `.env` next to the executable (`--env <path>` for another one),
 keeping any line it does not set, so `.env.example` works as a starting point too. At the end it
