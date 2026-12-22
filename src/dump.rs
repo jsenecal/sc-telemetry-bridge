@@ -4,7 +4,7 @@ use std::io::Write;
 
 use sc_telemetry_client::ConnectionStatus;
 
-use crate::{Error, game::Game, game::log_status};
+use crate::{Error, game::Game, game::StatusLog};
 
 /// Options for [`dump`].
 #[derive(Debug, Clone, Default)]
@@ -30,6 +30,7 @@ pub async fn dump(
     options: &DumpOptions,
 ) -> Result<u64, Error> {
     let addr = game.addr().to_owned();
+    let mut status_log = StatusLog::default();
     let mut written: u64 = 0;
     // Report the initial status too.
     game.rx.status.mark_changed();
@@ -39,7 +40,7 @@ pub async fn dump(
             changed = game.rx.status.changed() => {
                 changed.map_err(|_| Error::TaskStopped)?;
                 let status = game.rx.status.borrow_and_update().clone();
-                log_status(&addr, &status);
+                status_log.log(&addr, &status);
                 if status == ConnectionStatus::Unauthenticated {
                     return Err(Error::AuthFailed);
                 }

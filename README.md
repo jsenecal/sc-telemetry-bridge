@@ -67,7 +67,12 @@ sc-bridge dump -n 5         # print five decoded frames (--compact for one line 
 Secrets are read only from the environment or `.env`, never from flags: `SCB_PASSPHRASE` (game)
 and `SCB_MQTT_PASSWORD` (broker). Every other setting is in `.env.example` and in
 `sc-bridge run --help`. Set `RUST_LOG=debug` for more logging, and `SCB_LOG_DIR` to also log
-to daily files. A `.env` next to the executable is read too.
+to files. A `.env` next to the executable is read too.
+
+The log stays quiet while the game or the broker is away: one line when the connection drops
+(or the bridge starts without it), nothing while it keeps retrying, and one line when it is back,
+with how long it was away. Every attempt shows with `RUST_LOG=debug`. Log files rotate by size:
+`sc-bridge.log` up to 10 MiB, then `sc-bridge.1.log` to `sc-bridge.5.log`, so at most 60 MiB.
 
 MQTT topics: `sc/state/<field_id>` for each field of the SDK's field catalog (shields, gear,
 qt_eta, oxygen, ...), `sc/alert/<field_id>` for fields with warning limits, `sc/bridge/status`,
@@ -117,7 +122,7 @@ or `sc-bridge.exe setup --service` to answer the setup's questions first. This c
 
 The bridge waits for the game: `sc/bridge/status` shows `game_offline` until you launch it.
 
-- Logs: `%ProgramData%\sc-bridge\logs\sc-bridge.<date>.log`, kept 7 days.
+- Logs: `%ProgramData%\sc-bridge\logs\sc-bridge.log` (and `.1.log` to `.5.log`, 10 MiB each).
 - Changing settings: `sc-bridge.exe setup --service` from an administrator prompt (it restarts
   the service), or edit `%ProgramData%\sc-bridge\.env` as administrator and restart the
   service (`sc stop sc-bridge` and `sc start sc-bridge`, or `services.msc`).

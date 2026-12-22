@@ -188,7 +188,7 @@ Publishing rules:
 7. [x] Windows deployment. CI builds the static `.exe` (cargo-xwin) and a static Linux binary
    (musl), lints both targets, and publishes them on `v*` tags. `sc-bridge service install`
    (`windows-service` crate) installs an auto-start service running as `LocalService`, with its
-   own copy of the executable and a locked-down `.env` in `%ProgramData%\sc-bridge`, daily log
+   own copy of the executable and a locked-down `.env` in `%ProgramData%\sc-bridge`, size-rotated log
    files, and restart on failure. `SCB_LOG_DIR` gives file logs to any command. Not done:
    Windows Credential Manager, since a `LocalService` service cannot read the player's stored
    credentials; the ACL-restricted `.env` covers it. [ ] Try the service on the gaming PC.

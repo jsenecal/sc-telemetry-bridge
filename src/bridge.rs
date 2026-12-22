@@ -20,7 +20,7 @@ use crate::{
     Error,
     commands::{CommandResult, Debouncer, validate},
     discovery,
-    game::{Game, log_status},
+    game::{Game, StatusLog},
     mqtt::{self, MqttEvent, MqttSettings},
     refresh::Refresher,
     state::{Tracker, Update},
@@ -281,6 +281,7 @@ pub async fn run(
         tracing::info!(topic = bridge.command_topic(), "player commands enabled");
     }
     let addr = game.addr().to_owned();
+    let mut status_log = StatusLog::default();
     let mut tick = tokio::time::interval(TICK);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     tokio::pin!(shutdown);
@@ -330,7 +331,7 @@ pub async fn run(
                     break Err(Error::TaskStopped);
                 }
                 let status = game.rx.status.borrow_and_update().clone();
-                log_status(&addr, &status);
+                status_log.log(&addr, &status);
                 bridge.publish_status(BridgeStatus::from(&status), false);
                 if status == ConnectionStatus::Unauthenticated {
                     tracing::error!(

@@ -93,10 +93,21 @@ async fn drive(mut eventloop: EventLoop, tx: mpsc::Sender<MqttEvent>, addr: Stri
     const MIN_BACKOFF: Duration = Duration::from_secs(1);
     const MAX_BACKOFF: Duration = Duration::from_secs(30);
     let mut backoff = MIN_BACKOFF;
+    // When the current run of failed attempts began: only its first failure is logged above
+    // debug, so a broker that stays down writes one line until it is back.
+    let mut failing_since: Option<std::time::Instant> = None;
     loop {
         let event = match eventloop.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
-                tracing::info!(addr, "connected to MQTT broker");
+                if let Some(since) = failing_since.take() {
+                    tracing::info!(
+                        addr,
+                        away = %crate::game::format_secs(since.elapsed().as_secs()),
+                        "connected to MQTT broker"
+                    );
+                } else {
+                    tracing::info!(addr, "connected to MQTT broker");
+                }
                 backoff = MIN_BACKOFF;
                 MqttEvent::Connected
             }
@@ -113,7 +124,16 @@ async fn drive(mut eventloop: EventLoop, tx: mpsc::Sender<MqttEvent>, addr: Stri
             Ok(_) => continue,
             Err(error) => {
                 let message = describe(&error);
-                tracing::warn!(addr, error = message, retry_in = ?backoff, "MQTT connection lost");
+                if failing_since.is_none() {
+                    failing_since = Some(std::time::Instant::now());
+                    tracing::warn!(
+                        addr,
+                        error = message,
+                        "MQTT connection lost; retrying quietly (up to every 30 s), the next line is when it connects"
+                    );
+                } else {
+                    tracing::debug!(addr, error = message, retry_in = ?backoff, "MQTT still unreachable");
+                }
                 if tx.send(MqttEvent::Disconnected(message)).await.is_err() {
                     return;
                 }

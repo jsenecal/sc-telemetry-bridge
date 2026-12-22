@@ -13,6 +13,7 @@ pub mod dump;
 pub mod encode;
 pub mod fields;
 pub mod game;
+pub mod logfile;
 pub mod mqtt;
 pub mod refresh;
 pub mod setup;

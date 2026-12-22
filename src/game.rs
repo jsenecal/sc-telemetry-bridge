@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Duration};
 use sc_telemetry_client::{ConnectionStatus, Dial, GameTask, Passphrase, Receivers, stream};
 use sc_telemetry_proto::v1::TriggerableAction;
 
-use crate::{Error, status::BridgeStatus};
+use crate::Error;
 
 /// The SDK stream task plus its receivers. Dropping it stops the task.
 pub struct Game {
@@ -91,16 +91,159 @@ pub fn last_error(status: &ConnectionStatus) -> Option<String> {
     }
 }
 
-/// Logs a connection status change at a level that fits it.
-pub fn log_status(addr: &str, status: &ConnectionStatus) {
-    let bridge = BridgeStatus::from(status);
-    match status {
-        ConnectionStatus::Unauthenticated => {
-            tracing::error!(addr, %bridge, "{}", sc_telemetry_client::PASSPHRASE_HINT);
+/// A status worth a line in the log; the others go to `debug` only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StatusNote {
+    /// Connected; with the seconds the game was away, if it was.
+    Connected(Option<u64>),
+    /// The first failure since the last connection (or since the start).
+    Waiting {
+        /// The connection was up before.
+        lost: bool,
+        /// Why the attempt failed.
+        error: String,
+    },
+    /// The game refused the passphrase.
+    AuthFailed,
+}
+
+/// Logs the game connection status quietly. While the game is closed the SDK retries every
+/// few seconds (backing off to 30 s), and each attempt changes the status twice. Only the first
+/// failure and the next connection reach the log at `warn` and `info`: a closed game writes one
+/// line, not one per attempt. Every change still shows at `RUST_LOG=debug`.
+#[derive(Debug, Default)]
+pub struct StatusLog {
+    /// When the current failure streak began, if one is running.
+    waiting_since: Option<std::time::Instant>,
+    /// The connection has been up at least once.
+    was_connected: bool,
+}
+
+impl StatusLog {
+    /// Decides whether `status` deserves a line above `debug`.
+    pub fn note(
+        &mut self,
+        status: &ConnectionStatus,
+        now: std::time::Instant,
+    ) -> Option<StatusNote> {
+        match status {
+            ConnectionStatus::Connected => {
+                let away = self
+                    .waiting_since
+                    .take()
+                    .map(|t| now.duration_since(t).as_secs());
+                self.was_connected = true;
+                Some(StatusNote::Connected(away))
+            }
+            ConnectionStatus::Unauthenticated => Some(StatusNote::AuthFailed),
+            ConnectionStatus::Disconnected {
+                last_error: Some(error),
+            } if self.waiting_since.is_none() => {
+                self.waiting_since = Some(now);
+                Some(StatusNote::Waiting {
+                    lost: self.was_connected,
+                    error: error.clone(),
+                })
+            }
+            _ => None,
         }
+    }
+
+    /// Logs `status`: at `debug` always, and once more at a fitting level if it is news.
+    pub fn log(&mut self, addr: &str, status: &ConnectionStatus) {
+        tracing::debug!(addr, ?status, "game connection status");
+        match self.note(status, std::time::Instant::now()) {
+            Some(StatusNote::Connected(None)) => tracing::info!(addr, "connected to the game"),
+            Some(StatusNote::Connected(Some(secs))) => {
+                tracing::info!(addr, away = %format_secs(secs), "connected to the game");
+            }
+            Some(StatusNote::Waiting { lost, error }) => {
+                let what = if lost {
+                    "game connection lost"
+                } else {
+                    "waiting for the game"
+                };
+                tracing::warn!(
+                    addr,
+                    error,
+                    "{what}; retrying quietly, the next line is when it connects"
+                );
+            }
+            Some(StatusNote::AuthFailed) => {
+                tracing::error!(addr, "{}", sc_telemetry_client::PASSPHRASE_HINT);
+            }
+            None => {}
+        }
+    }
+}
+
+/// `1h 02m`, `3m 05s` or `42s`.
+#[must_use]
+pub fn format_secs(secs: u64) -> String {
+    match secs {
+        0..60 => format!("{secs}s"),
+        60..3600 => format!("{}m {:02}s", secs / 60, secs % 60),
+        _ => format!("{}h {:02}m", secs / 3600, secs % 3600 / 60),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    fn failed(error: &str) -> ConnectionStatus {
         ConnectionStatus::Disconnected {
-            last_error: Some(error),
-        } => tracing::warn!(addr, %bridge, error, "game connection lost"),
-        _ => tracing::info!(addr, %bridge, ?status, "game connection status"),
+            last_error: Some(error.into()),
+        }
+    }
+
+    #[test]
+    fn a_closed_game_is_one_line_until_it_connects() {
+        let mut log = StatusLog::default();
+        let t0 = Instant::now();
+        assert_eq!(log.note(&ConnectionStatus::disconnected(), t0), None);
+        assert_eq!(log.note(&ConnectionStatus::Connecting, t0), None);
+        assert_eq!(
+            log.note(&failed("refused"), t0),
+            Some(StatusNote::Waiting {
+                lost: false,
+                error: "refused".into()
+            })
+        );
+        for i in 1..100 {
+            let t = t0 + Duration::from_secs(i);
+            assert_eq!(log.note(&ConnectionStatus::Connecting, t), None);
+            assert_eq!(log.note(&failed("refused again"), t), None);
+        }
+        assert_eq!(
+            log.note(&ConnectionStatus::Connected, t0 + Duration::from_secs(125)),
+            Some(StatusNote::Connected(Some(125)))
+        );
+        let t1 = t0 + Duration::from_secs(200);
+        assert_eq!(
+            log.note(&failed("reset"), t1),
+            Some(StatusNote::Waiting {
+                lost: true,
+                error: "reset".into()
+            })
+        );
+    }
+
+    #[test]
+    fn a_first_connection_has_no_away_time() {
+        let mut log = StatusLog::default();
+        assert_eq!(
+            log.note(&ConnectionStatus::Connected, Instant::now()),
+            Some(StatusNote::Connected(None))
+        );
+    }
+
+    #[test]
+    fn formats_durations() {
+        assert_eq!(format_secs(42), "42s");
+        assert_eq!(format_secs(185), "3m 05s");
+        assert_eq!(format_secs(3720), "1h 02m");
     }
 }

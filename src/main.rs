@@ -23,12 +23,10 @@ use sc_telemetry_bridge::{
     dump::{DumpOptions, dump},
     fields::{parse_patterns, select},
     game::Game,
+    logfile::{self, SizeRotatingFile, remove_daily_files},
     mqtt::MqttSettings,
 };
-use tracing_appender::{
-    non_blocking::WorkerGuard,
-    rolling::{RollingFileAppender, Rotation},
-};
+use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{EnvFilter, Layer, layer::SubscriberExt, util::SubscriberInitExt};
 
 /// Star Citizen Game Telemetry API to MQTT bridge.
@@ -42,7 +40,7 @@ struct Cli {
     #[command(flatten)]
     game: GameArgs,
 
-    /// Also write logs to daily files in this directory (kept 7 days).
+    /// Also write logs to files in this directory (10 MiB each, the last 5 kept).
     #[arg(long, env = "SCB_LOG_DIR", global = true)]
     log_dir: Option<PathBuf>,
 
@@ -159,7 +157,7 @@ fn runtime() -> Result<tokio::runtime::Runtime, Error> {
         .build()?)
 }
 
-/// Logs to stderr (`RUST_LOG`, default `info`), and to daily files in `log_dir` if given.
+/// Logs to stderr (`RUST_LOG`, default `info`), and to size-rotated files in `log_dir` if given.
 fn init_logging(log_dir: Option<&Path>) -> Option<WorkerGuard> {
     let filter = || EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     let stderr = tracing_subscriber::fmt::layer()
@@ -167,12 +165,8 @@ fn init_logging(log_dir: Option<&Path>) -> Option<WorkerGuard> {
         .with_filter(filter());
     let mut problem = None;
     let (file, guard) = match log_dir.map(|dir| {
-        RollingFileAppender::builder()
-            .rotation(Rotation::DAILY)
-            .filename_prefix("sc-bridge")
-            .filename_suffix("log")
-            .max_log_files(7)
-            .build(dir)
+        remove_daily_files(dir, "sc-bridge");
+        SizeRotatingFile::new(dir, "sc-bridge", logfile::MAX_BYTES, logfile::KEEP)
     }) {
         Some(Ok(appender)) => {
             let (writer, guard) = tracing_appender::non_blocking(appender);
