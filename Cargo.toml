@@ -4,6 +4,7 @@ version = "0.1.4"
 edition = "2024"
 rust-version = "1.88"
 description = "Star Citizen Game Telemetry API to MQTT bridge for Home Assistant and ESP32 displays"
+license = "MIT"
 publish = false
 exclude = ["vendor"]
 

@@ -146,3 +146,9 @@ Without the game, run the SDK's mock server and point the bridge at it:
 cargo run --example mock_game            # prints its address; passphrase "mock-passphrase"
 SCB_GAME_ADDR=<address> SCB_PASSPHRASE=mock-passphrase cargo run -- dump -n 3
 ```
+
+## Licence
+
+The code in this repository is under the MIT licence (`LICENSE`). The binaries also contain CIG's
+SDK crates (`vendor/starcitizen-sdk`), which come under the Star Citizen Developer Terms and
+Licence (`vendor/starcitizen-sdk/LICENSE`): free, non-commercial Star Citizen projects only.

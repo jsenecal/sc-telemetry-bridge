@@ -44,6 +44,7 @@ UninstallDisplayName=SC Telemetry Bridge
 [Files]
 Source: "{#SourceDir}\sc-bridge.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 ; The settings are admin-only, so the shortcut asks for elevation.

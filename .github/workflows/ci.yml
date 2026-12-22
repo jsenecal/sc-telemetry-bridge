@@ -74,7 +74,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; else version="${GITHUB_SHA::7}"; fi
           name="sc-bridge-${version}-${{ matrix.name }}"
           mkdir -p "dist/$name"
-          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" README.md .env.example "dist/$name/"
+          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" README.md LICENSE .env.example "dist/$name/"
           cd dist
           if [[ "${{ matrix.target }}" == *windows* ]]; then
             zip -qr "$name.zip" "$name"
