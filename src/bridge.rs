@@ -12,14 +12,14 @@ use std::{
 
 use rumqttc::{AsyncClient, QoS};
 use sc_field_catalog::FieldDef;
-use sc_telemetry_client::ConnectionStatus;
+use sc_telemetry_client::{ConnectionStatus, ContractLatch};
 use sc_telemetry_proto::v1::{GameState, TelemetryStreamResponse, TriggerableAction};
 use serde::Serialize;
 
 use crate::{
     Error,
     commands::{CommandResult, Debouncer, validate},
-    discovery,
+    contract, discovery,
     game::{Game, StatusLog},
     mqtt::{self, MqttEvent, MqttSettings},
     refresh::Refresher,
@@ -234,7 +234,7 @@ impl Bridge {
         self.publish_updates(updates);
     }
 
-    fn update_state(&mut self, frame: Option<&TelemetryStreamResponse>) {
+    fn update_state(&mut self, frame: Option<&TelemetryStreamResponse>, latch: &ContractLatch) {
         let now = Instant::now();
         let mut updates = self.tracker.update(frame, now);
         let game = frame.and_then(|f| f.game.as_ref());
@@ -247,6 +247,9 @@ impl Bridge {
         updates.extend(self.tracker.update_extra("game_state", state, now));
         updates.extend(self.tracker.update_extra("game_menu_open", menu, now));
         updates.extend(self.tracker.update_extra("game_mode", mode, now));
+        for (id, value) in contract::IDS.into_iter().zip(contract::values(latch)) {
+            updates.extend(self.tracker.update_extra(id, value.as_deref(), now));
+        }
         self.publish_updates(updates);
     }
 }
@@ -348,7 +351,8 @@ pub async fn run(
                 if let Some(frame) = frame.as_ref() {
                     bridge.publish_events(frame);
                 }
-                bridge.update_state(frame.as_ref());
+                let latch = game.rx.contract.borrow().clone();
+                bridge.update_state(frame.as_ref(), &latch);
             }
 
             changed = game.rx.actions.changed() => {
@@ -361,7 +365,8 @@ pub async fn run(
 
             _ = tick.tick() => {
                 let frame = game.rx.frames.borrow().clone();
-                bridge.update_state(frame.as_ref());
+                let latch = game.rx.contract.borrow().clone();
+                bridge.update_state(frame.as_ref(), &latch);
                 bridge.refresh(game, TICK);
             }
         }

@@ -130,6 +130,12 @@ hand-made hierarchy, so the bridge, Home Assistant, ESPHome and StarDeck all use
 | `sc/state/game_state` | `FRONT_END` / `LOADING` / `IN_GAME` / `none` | yes | on change |
 | `sc/state/game_menu_open` | `ON` / `OFF` / `none` | yes | on change |
 | `sc/state/game_mode` | e.g. `SC_Default` / `none` | yes | on change |
+| `sc/state/contract_title` | tracked contract's title, as the HUD shows it / `none` | yes | on change |
+| `sc/state/contract_giver` | contract giver / `none` (none, or the contract has no giver) | yes | on change |
+| `sc/state/contract_objective` | current objective, e.g. `Deliver 3/5 boxes to Area18` / `none` | yes | on change |
+| `sc/state/contract_progress` | visible objectives completed/total, e.g. `1/3` / `none` | yes | on change |
+| `sc/state/contract_ends_at` | deadline, UTC ISO 8601 (`2026-12-31T18:00:00Z`) / `none` (no time limit) | yes | on change |
+| `sc/state/contract_id` | stable contract definition id / `none` | yes | on change |
 | `sc/actions` | `[{"action","category","holdable"}]` from the game, `[]` without a session | yes | on change, on connect |
 | `sc/events` | `{"type":"ACTOR_DEAD"}` (`ACTOR_SPAWN`, `ACTOR_ENTER_SEAT`, ...) | no | per event, best effort |
 | `sc/cmd/trigger` | `{"action","source","hold_ms"?,"confirmed"?}` | must not be | inbound, only with `SCB_ENABLE_COMMANDS=true` |

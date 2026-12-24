@@ -163,6 +163,33 @@ fn extra_configs(base: &str, prefix: &str) -> Vec<DiscoveryMessage> {
         &format!("{base}/state/game_mode"),
     );
 
+    let contract = [
+        ("contract_title", "Tracked contract", "mdi:clipboard-text"),
+        ("contract_giver", "Contract giver", "mdi:account-tie"),
+        (
+            "contract_objective",
+            "Contract objective",
+            "mdi:flag-checkered",
+        ),
+        (
+            "contract_progress",
+            "Contract progress",
+            "mdi:progress-check",
+        ),
+        ("contract_ends_at", "Contract deadline", "mdi:timer-sand"),
+        ("contract_id", "Contract id", "mdi:identifier"),
+    ]
+    .map(|(object, name, icon)| {
+        let mut config = base_config(base, object, name, &format!("{base}/state/{object}"));
+        config["icon"] = json!(icon);
+        match object {
+            "contract_ends_at" => config["device_class"] = json!("timestamp"),
+            "contract_id" => config["entity_category"] = json!("diagnostic"),
+            _ => {}
+        }
+        ("sensor", object, config)
+    });
+
     // The bridge status is always available: it is what explains everything else.
     let status = json!({
         "name": "Bridge status",
@@ -183,6 +210,7 @@ fn extra_configs(base: &str, prefix: &str) -> Vec<DiscoveryMessage> {
         ("sensor", "bridge_status", status),
     ]
     .into_iter()
+    .chain(contract)
     .map(|(component, object, config)| message(prefix, component, object, config))
     .collect()
 }

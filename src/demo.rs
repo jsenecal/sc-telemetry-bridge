@@ -7,17 +7,18 @@
 //! [`LAPS_PER_STREAM`] laps on one stream and then ends it; the bridge reconnects and it starts
 //! over, so the game status blips once an hour.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sc_telemetry_mock::{AfterFrames, MockServer};
 use sc_telemetry_proto::v1::{
-    ActorEnvironment, ActorFrame, ActorLocation, ActorLocomotionState, ActorOperatorMode,
-    ActorState, ActorVitals, Availability, Countermeasures, FrameHeader, GameFrame, GameState,
-    Gauge, LocationName, QuantumTravelState, TelemetryStreamResponse, VehicleAnnunciator,
-    VehicleComponentDeploymentState, VehicleDoorState, VehicleFlight, VehicleFlightInstruments,
-    VehicleFlightSettings, VehicleFlightState, VehicleFrame, VehicleMasterMode,
-    VehicleMasterModeState, VehiclePowerState, VehicleQuantumTravel, VehicleShields, VehicleState,
-    VehicleThrusterBoost, VehicleType, WeaponState, WeaponsFrame,
+    ActorContract, ActorEnvironment, ActorFrame, ActorLocation, ActorLocomotionState,
+    ActorOperatorMode, ActorState, ActorVitals, Availability, ContractDetails, ContractObjective,
+    Countermeasures, FrameHeader, GameFrame, GameState, Gauge, LocationName, QuantumTravelState,
+    TelemetryStreamResponse, VehicleAnnunciator, VehicleComponentDeploymentState, VehicleDoorState,
+    VehicleFlight, VehicleFlightInstruments, VehicleFlightSettings, VehicleFlightState,
+    VehicleFrame, VehicleMasterMode, VehicleMasterModeState, VehiclePowerState,
+    VehicleQuantumTravel, VehicleShields, VehicleState, VehicleThrusterBoost, VehicleType,
+    WeaponState, WeaponsFrame,
     countermeasures::CountermeasureType,
     vehicle_annunciator::AnnunciatorState,
     vehicle_door_state::{DoorLockState, DoorOpenState},
@@ -213,7 +214,7 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
             uec_balance: if t < 145.0 { 125_400 } else { 131_900 },
             operator_mode: operator_mode(t),
             location: Some(loc),
-            tracked_contract: None,
+            tracked_contract: contract(t),
             crime_stat: 0,
             player_name: "Demo".into(),
         }),
@@ -252,6 +253,46 @@ fn frame(index: u64, t: f32) -> TelemetryStreamResponse {
         }),
         ..TelemetryStreamResponse::default()
     }
+}
+
+/// The tracked contract: a delivery from Area18 to Orison. Boxes are picked up in the hangar
+/// (one every 5 s, each a new revision), delivered on landing, and the finished contract is
+/// untracked when the engines stop. The deadline is two hours after the lap was made.
+fn contract(t: f32) -> Option<ActorContract> {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "0 to 4 boxes"
+    )]
+    let boxes = ((t / 5.0) as u32).min(4);
+    let (revision, objective, completed) = if t < 25.0 {
+        (
+            1 + boxes,
+            Some(format!("Pick up boxes at Area18 ({boxes}/4)")),
+            0,
+        )
+    } else if t < 145.0 {
+        (10, Some("Deliver 4 boxes to Orison".to_owned()), 1)
+    } else if t < 150.0 {
+        (11, None, 2)
+    } else {
+        return None;
+    };
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
+    Some(ActorContract {
+        revision,
+        details: Some(ContractDetails {
+            contract_id: "demo-delivery".into(),
+            title: "Priority Delivery: Area18 to Orison".into(),
+            giver_name: "Demo Logistics".into(),
+            current_objective: objective.map(|text| ContractObjective { text }),
+            objectives_completed: completed,
+            objectives_total: 2,
+            ends_at_unix_ms: Some(now_ms + 2 * 3_600_000),
+        }),
+    })
 }
 
 /// The seat's operator mode: idle while the ship is cold, quantum navigation from aligning to
@@ -633,6 +674,44 @@ mod tests {
             .into_iter()
             .map(|u| (u.key.topic("sc"), u.payload))
             .collect()
+    }
+
+    /// The contract topics at second `t`, through the SDK's latch as the bridge sees them.
+    fn contract_at(t: f32) -> [Option<String>; 6] {
+        let mut latch = sc_telemetry_client::ContractLatch::default();
+        let lap = lap();
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "test seconds"
+        )]
+        let index = (t * f32::from(FPS)) as usize;
+        for frame in &lap[..=index] {
+            latch.absorb(frame);
+        }
+        crate::contract::values(&latch)
+    }
+
+    #[test]
+    fn tracks_a_delivery() {
+        let pickup = contract_at(12.0);
+        assert_eq!(
+            pickup[0].as_deref(),
+            Some("Priority Delivery: Area18 to Orison")
+        );
+        assert_eq!(pickup[2].as_deref(), Some("Pick up boxes at Area18 (2/4)"));
+        assert_eq!(pickup[3].as_deref(), Some("0/2"));
+        assert!(pickup[4].as_deref().is_some_and(|s| s.ends_with('Z')));
+
+        let flight = contract_at(80.0);
+        assert_eq!(flight[2].as_deref(), Some("Deliver 4 boxes to Orison"));
+        assert_eq!(flight[3].as_deref(), Some("1/2"));
+
+        let done = contract_at(147.0);
+        assert_eq!(done[2], None);
+        assert_eq!(done[3].as_deref(), Some("2/2"));
+
+        assert_eq!(contract_at(160.0), <[Option<String>; 6]>::default());
     }
 
     #[test]

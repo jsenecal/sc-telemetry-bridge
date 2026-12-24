@@ -77,7 +77,8 @@ with how long it was away. Every attempt shows with `RUST_LOG=debug`. Log files 
 
 MQTT topics: `sc/state/<field_id>` for each field of the SDK's field catalog (shields, gear,
 qt_eta, oxygen, ...), `sc/alert/<field_id>` for fields with warning limits, `sc/bridge/status`,
-`sc/actions`, `sc/events`. The full contract is in `PLAN.md` section 4. Home Assistant picks
+`sc/actions`, `sc/events`, and the tracked contract (`sc/state/contract_title`, `_objective`,
+`_progress`, `_ends_at`, ...). The full contract is in `PLAN.md` section 4. Home Assistant picks
 everything up through MQTT discovery as one "Star Citizen" device; `docs/home-assistant.md`
 lists the entities and has example automations: the room dims to starlight during a quantum
 jump, an LED strip bleeds red with hull damage and strobes on a missile lock, amber work lights
@@ -88,13 +89,14 @@ live in their own repo: [sc-lvgl-displays](https://github.com/jsenecal/sc-lvgl-d
 
 `sc-bridge demo` plays a scripted lap through the SDK's mock game server and publishes it like
 the real game would, so displays and Home Assistant can be tried without Star Citizen. One lap
-takes 3 minutes and repeats: on foot and thirsty in an Area18 hangar, boarding and powering up a Cutlass,
-take-off (gear up, armistice ends), climb out in NAV mode, a quantum jump to Crusader (spool,
-calibration, distance, ETA, quantum fuel), mining a rock, a fight (hits, shield faces dropping, a missile, hull
-damage, boost), landing at Orison (proximity, gear down), power-down, a short drive in an Ursa
-and on foot again. It uses the broker settings of `.env`, so point it at a test broker or base
-topic (`--base-topic demo`) if real displays should not see it. Buttons work against the mock:
-the bridge checks and sends them as usual, and nothing reaches a game.
+takes 3 minutes and repeats: on foot and thirsty in an Area18 hangar, picking up boxes for a
+tracked delivery contract, boarding and powering up a Cutlass, take-off (gear up, armistice
+ends), climb out in NAV mode, a quantum jump to Crusader (spool, calibration, distance, ETA,
+quantum fuel), mining a rock, a fight (hits, shield faces dropping, a missile, hull damage,
+boost), landing at Orison (proximity, gear down), power-down, a short drive in an Ursa and on
+foot again. It uses the broker settings of `.env`, so point it at a test broker or base topic
+(`--base-topic demo`) if real displays should not see it. Buttons work against the mock: the
+bridge checks and sends them as usual, and nothing reaches a game.
 
 `sc-bridge setup` writes the `.env` next to the executable (`--env <path>` for another one),
 keeping any line it does not set, so `.env.example` works as a starting point too. At the end it

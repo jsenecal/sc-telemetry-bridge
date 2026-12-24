@@ -31,6 +31,8 @@ as the MQTT topics):
 | `sensor.sc_qt_eta` | quantum travel time left, s |
 | `sensor.sc_ann_shld`, `sensor.sc_ann_misl`, `sensor.sc_ann_hit` ... | annunciators: `NOMINAL`, `OFF`, `MINOR_FLASHING`, `MINOR_ON`, `MAJOR_FLASHING`, `MAJOR_ON` |
 | `binary_sensor.sc_lights`, `binary_sensor.sc_armistice_zone` ... | on/off values |
+| `sensor.sc_contract_title`, `sensor.sc_contract_objective`, `sensor.sc_contract_progress` | the tracked contract: title, current objective, objectives done/total (also `sc_contract_giver`, `sc_contract_id`) |
+| `sensor.sc_contract_ends_at` | the tracked contract's deadline (timestamp; unknown without a time limit) |
 | `sensor.sc_oxygen_alert`, `sensor.sc_health_alert` ... | `normal`, `warning`, `danger`, `critical` from the catalog's limits |
 
 All of them except the bridge status are *unavailable* while the bridge or the game is down,
