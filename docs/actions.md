@@ -19,6 +19,11 @@ push-to-talk actions, `foip_pushtotalk` and `foip_pushtotalk_proximity`, were in
 the game does not offer them through the API, so the bridge cannot send them. They are kept
 below, marked *not offered*, in case a later game version adds them.
 
+**Live check (2026-12-24, after a game patch, SDK still `sc-5.0.4`):** in the universe the game
+listed the same 191 actions, with the same 5 holdable ones (the 7 above minus the two
+push-to-talk actions). There is still no radar or sensor power action; `pwr_sensors` is
+read-only.
+
 - **Holdable**: accepts `hold_ms` (up to 10 s).
 - **Confirm**: StarDeck treats these as destructive and only fires them after a 1.5 s hold.
   Any button for them (ESP32, HA) should require the same deliberate confirmation.
