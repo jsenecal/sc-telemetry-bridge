@@ -1,5 +1,5 @@
 [tools]
-rust = { version = "1.100", components = "clippy,rustfmt", targets = "x86_64-pc-windows-msvc,x86_64-unknown-linux-musl" }
+rust = { version = "1.101", components = "clippy,rustfmt", targets = "x86_64-pc-windows-msvc,x86_64-unknown-linux-musl" }
 # The SDK's sc-telemetry-proto build script runs protoc.
 protoc = "37"
 # Cross-compiles the Windows .exe from Linux: `cargo xwin build --release --target x86_64-pc-windows-msvc`.
